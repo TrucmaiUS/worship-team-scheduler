@@ -144,7 +144,7 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
             </h3>
           )}
           <h2 className="editorial-heading text-2xl mb-1 leading-tight">{service.title}</h2>
-          {service.notes && <p className="text-xs leading-snug text-brand-black/55 italic mb-1">{service.notes}</p>}
+          {service.notes && <p className="text-xs leading-snug text-brand-red font-bold italic mb-1">{service.notes}</p>}
           <p className="font-bold opacity-80 mb-4 text-sm">{service.start_time} - {service.end_time}</p>
         </div>
 
@@ -292,7 +292,7 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                              }}
                         >
                           <span className="block truncate">{s.start_time} {s.title}</span>
-                          {s.notes && <span className="block truncate text-[9px] font-medium italic opacity-60 mt-0.5">{s.notes}</span>}
+                          {s.notes && <span className="block truncate text-[9px] font-bold italic text-brand-red bg-brand-white/90 px-1 mt-0.5">{s.notes}</span>}
                         </div>
                       )
                     })}
@@ -370,7 +370,7 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                       >
                         <td className="p-2.5 border-r border-brand-black font-bold">
                           <span className="block">{s.title || ''}</span>
-                          {s.notes && <span className="block text-[11px] font-medium italic text-brand-black/50 mt-0.5">{s.notes}</span>}
+                          {s.notes && <span className="block text-[11px] font-bold italic text-brand-red mt-0.5">{s.notes}</span>}
                         </td>
                         <td className="p-2.5 border-r border-brand-black text-center font-medium whitespace-nowrap">
                           {dateStr}

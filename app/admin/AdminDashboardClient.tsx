@@ -473,7 +473,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                               </div>
                             </div>
                             <h2 className="editorial-heading text-xl mb-1 leading-tight text-brand-black">{service.title}</h2>
-                            {service.notes && <p className="text-[11px] leading-snug text-brand-black/55 italic mb-1">{service.notes}</p>}
+                            {service.notes && <p className="text-[11px] leading-snug text-brand-red font-bold italic mb-1">{service.notes}</p>}
                             <p className="font-bold opacity-80 mb-3 text-xs">{service.start_time} - {service.end_time}</p>
                           </div>
 
@@ -617,7 +617,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                                 <h3 className="font-bold text-brand-blue uppercase tracking-widest">{new Date(service.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</h3>
                                 <p className="font-black text-xl">{service.start_time}</p>
                                 <p className="text-sm font-bold opacity-70 mt-1">{service.title}</p>
-                                {service.notes && <p className="text-[11px] leading-snug text-brand-black/50 italic mt-1">{service.notes}</p>}
+                                {service.notes && <p className="text-[11px] leading-snug text-brand-red font-bold italic mt-1">{service.notes}</p>}
                               </div>
                               <div className="mt-3 flex items-center gap-3">
                                 <button
@@ -733,7 +733,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                             <div className="flex items-start justify-between gap-2">
                               <span>
                                 <span className="block">{s.title || ''}</span>
-                                {s.notes && <span className="block text-[11px] font-medium italic text-brand-black/50 mt-0.5">{s.notes}</span>}
+                                {s.notes && <span className="block text-[11px] font-bold italic text-brand-red mt-0.5">{s.notes}</span>}
                               </span>
                               <span className="text-[10px] bg-brand-pink text-white font-extrabold px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-[1px_1px_0_0_#111111]">
                                 Edit
@@ -1024,7 +1024,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                       })()} ({selectedManageService.start_time} - {selectedManageService.end_time})
                     </p>
                     {selectedManageService.notes && (
-                      <p className="text-[11px] italic text-brand-black/50 mt-1">{selectedManageService.notes}</p>
+                      <p className="text-[11px] italic text-brand-red font-bold mt-1">{selectedManageService.notes}</p>
                     )}
                   </div>
                   <div className="flex gap-2 shrink-0">
