@@ -18,6 +18,7 @@ async function run() {
 
     const sql = `
       -- Drop existing tables if re-running
+      DROP TABLE IF EXISTS schedule_snapshots CASCADE;
       DROP TABLE IF EXISTS registrations CASCADE;
       DROP TABLE IF EXISTS services CASCADE;
       DROP TABLE IF EXISTS users CASCADE;
@@ -60,15 +61,24 @@ async function run() {
         UNIQUE(service_id, user_id)
       );
 
+      CREATE TABLE schedule_snapshots (
+        month_key VARCHAR(7) PRIMARY KEY,
+        snapshot_data JSONB NOT NULL,
+        frozen_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        frozen_by TEXT REFERENCES users(id) ON DELETE SET NULL
+      );
+
       -- Enable RLS
       ALTER TABLE users ENABLE ROW LEVEL SECURITY;
       ALTER TABLE services ENABLE ROW LEVEL SECURITY;
       ALTER TABLE registrations ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE schedule_snapshots ENABLE ROW LEVEL SECURITY;
 
       -- Create Policies
       CREATE POLICY "Cho phép tất cả thao tác trên users" ON users FOR ALL USING (true) WITH CHECK (true);
       CREATE POLICY "Cho phép tất cả thao tác trên services" ON services FOR ALL USING (true) WITH CHECK (true);
       CREATE POLICY "Cho phép tất cả thao tác trên registrations" ON registrations FOR ALL USING (true) WITH CHECK (true);
+      CREATE POLICY "Cho phép tất cả thao tác trên schedule_snapshots" ON schedule_snapshots FOR ALL USING (true) WITH CHECK (true);
     `;
 
     await client.query(sql);

@@ -10,17 +10,25 @@ export default async function AdminPage() {
     redirect('/login');
   }
 
-  let services, users, registrations;
+  let services, users, registrations, monthlySnapshots;
   try {
-    const [resServices, resUsers, resRegs] = await Promise.all([
+    const [resServices, resUsers, resRegs, resSnapshots] = await Promise.all([
       db.query('SELECT * FROM services ORDER BY date ASC, start_time ASC'),
       db.query('SELECT id, full_name, email, role, avatar_url FROM users'),
-      db.query('SELECT * FROM registrations')
+      db.query('SELECT * FROM registrations'),
+      db.query(`
+        SELECT ss.month_key, ss.snapshot_data, ss.frozen_at,
+               COALESCE(u.full_name, 'Admin') AS frozen_by_name
+        FROM schedule_snapshots ss
+        LEFT JOIN users u ON ss.frozen_by = u.id
+        ORDER BY ss.month_key ASC
+      `)
     ]);
     
     services = resServices.rows;
     users = resUsers.rows;
     registrations = resRegs.rows;
+    monthlySnapshots = resSnapshots.rows;
   } catch (err: any) {
     return (
       <div className="p-8 text-red-500 font-bold text-2xl">
@@ -91,7 +99,7 @@ export default async function AdminPage() {
           <h2 className="editorial-heading text-2xl">SCHEDULE OVERVIEW</h2>
           <AddEventButton />
         </div>
-        <AdminDashboardClient gridData={gridData} allUsers={users} />
+        <AdminDashboardClient gridData={gridData} allUsers={users} monthlySnapshots={monthlySnapshots} />
       </main>
     </div>
   );

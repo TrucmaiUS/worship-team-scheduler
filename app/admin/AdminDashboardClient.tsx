@@ -8,6 +8,7 @@ import {
   adminAssignMember,
   adminDeleteService,
   adminDeleteUser,
+  adminFreezeMonthSnapshot,
   adminRemoveAssignment,
   adminUpdateService,
 } from './actions';
@@ -47,7 +48,7 @@ const ROSTER_GROUPS = [
   }
 ];
 
-export default function AdminDashboardClient({ gridData, allUsers }: any) {
+export default function AdminDashboardClient({ gridData, allUsers, monthlySnapshots = [] }: any) {
   const router = useRouter();
   const assignableUsers = allUsers.filter((u: any) => u.role !== 'ADMIN');
   const [activeTab, setActiveTab] = useState<'SCHEDULE' | 'TABLE' | 'MEMBERS'>('SCHEDULE');
@@ -76,6 +77,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
   const [guestRoleDetail, setGuestRoleDetail] = useState('');
   const [editEvent, setEditEvent] = useState<any | null>(null);
   const [editEventError, setEditEventError] = useState('');
+  const [freezeMonthModalOpen, setFreezeMonthModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Table View Manage Service Modal State
@@ -226,6 +228,18 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
     setEditEvent(null);
   };
 
+  const confirmFreezeMonth = async () => {
+    setLoading(true);
+    const result = await adminFreezeMonthSnapshot(selectedMonth);
+    setLoading(false);
+    if (result?.error) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Members' votes frozen. Continue editing FINAL below.");
+    setFreezeMonthModalOpen(false);
+  };
+
   const confirmDeleteUser = async () => {
     try {
       const res = await adminDeleteUser(deleteUserModal.userId);
@@ -306,6 +320,13 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
   
   // Fallback to current month if selected is not in data
   const filteredGridData = gridData.filter((s: any) => s.date.startsWith(selectedMonth));
+  const selectedSnapshot = monthlySnapshots.find((snapshot: any) => snapshot.month_key === selectedMonth);
+  const selectedSnapshotData = selectedSnapshot
+    ? (typeof selectedSnapshot.snapshot_data === 'string'
+      ? JSON.parse(selectedSnapshot.snapshot_data)
+      : selectedSnapshot.snapshot_data)
+    : null;
+  const frozenGridData = Array.isArray(selectedSnapshotData?.services) ? selectedSnapshotData.services : [];
 
   // Group filtered data by Week (1-5)
   const groupedByWeek = [1, 2, 3, 4, 5].map(weekNum => {
@@ -378,6 +399,106 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
   const extraMembers = selectedManageService
     ? [...selectedManageService.sound, ...selectedManageService.singer, ...selectedManageService.musician].filter((u: any) => !allKnownIds.has(u.id))
     : [];
+
+  const renderTableMembers = (members: any[]) => members.length > 0 ? (
+    <div className="space-y-1">
+      {members.map((member: any, index: number) => (
+        <div key={`${member.id || member.full_name}-${member.role_detail || ''}-${index}`} className="leading-snug">
+          {member.full_name}{member.role_detail ? ` (${member.role_detail})` : ''}
+          {member.is_guest && <span className="ml-1 text-[9px] font-black text-brand-black/45">GUEST</span>}
+        </div>
+      ))}
+    </div>
+  ) : <span className="opacity-40 italic">None</span>;
+
+  const renderScheduleTable = (services: any[], editable: boolean) => (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left border-collapse min-w-[700px]">
+        <thead>
+          <tr className="border-b-2 border-brand-black">
+            <th className="p-2 border-r-2 border-brand-black w-1/5">Event</th>
+            <th className="p-2 border-r-2 border-brand-black w-1/6">Date</th>
+            <th className="p-2 border-r-2 border-brand-black w-1/4">Singer</th>
+            <th className="p-2 border-r-2 border-brand-black w-1/4">Musician</th>
+            <th className={`p-2 w-1/6 ${editable ? 'border-r-2 border-brand-black' : ''}`}>Sound</th>
+            {editable && <th className="p-2 w-20 text-center">Action</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {services.length === 0 ? (
+            <tr>
+              <td colSpan={editable ? 6 : 5} className="p-6 text-center font-bold opacity-50">No events found</td>
+            </tr>
+          ) : (
+            services.map((service: any) => {
+              const dateObj = new Date(service.date + 'T00:00:00');
+              const dateStr = `${dateObj.getDate()}/${dateObj.getMonth() + 1}/${dateObj.getFullYear()}`;
+              const editableCellClass = editable ? 'cursor-pointer' : '';
+              const openRoster = editable ? () => setManageServiceId(service.id) : undefined;
+
+              return (
+                <tr
+                  key={service.id}
+                  className={`border-b border-brand-black last:border-b-0 ${editable ? 'hover:bg-brand-pink/10 transition-colors group' : 'bg-brand-cream/20'}`}
+                >
+                  <td className={`p-2 border-r border-brand-black font-bold ${editableCellClass}`} onClick={openRoster} title={editable ? 'Click to edit' : undefined}>
+                    <div className="flex items-start justify-between gap-2">
+                      <span>
+                        <span className="block">{service.title || ''}</span>
+                        {service.notes && <span className="block text-[11px] font-bold italic text-brand-red mt-0.5">{service.notes}</span>}
+                      </span>
+                      {editable && (
+                        <span className="text-[10px] bg-brand-pink text-white font-extrabold px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-[1px_1px_0_0_#111111]">
+                          Edit
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className={`p-2 border-r border-brand-black text-center whitespace-nowrap ${editableCellClass}`} onClick={openRoster} title={editable ? 'Click to edit' : undefined}>{dateStr}</td>
+                  <td className={`p-2 border-r border-brand-black ${editableCellClass}`} onClick={openRoster} title={editable ? 'Click to edit' : undefined}>{renderTableMembers(sortVocalAssignments(service.singer || []))}</td>
+                  <td className={`p-2 border-r border-brand-black ${editableCellClass}`} onClick={openRoster} title={editable ? 'Click to edit' : undefined}>{renderTableMembers(sortMusicianAssignments(service.musician || []))}</td>
+                  <td className={`p-2 ${editable ? 'border-r border-brand-black' : ''} ${editableCellClass}`} onClick={openRoster} title={editable ? 'Click to edit' : undefined}>{renderTableMembers(service.sound || [])}</td>
+                  {editable && (
+                    <td className="p-2 text-center whitespace-nowrap">
+                      <button
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openEditEvent(service);
+                        }}
+                        className="w-7 h-7 mr-1 inline-flex items-center justify-center rounded-full bg-brand-blue/10 hover:bg-brand-blue text-brand-blue hover:text-white transition-colors"
+                        title="Edit Event"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 3.487l3.651 3.651M18.688 1.662a2.582 2.582 0 113.65 3.65L8.72 18.932 3 21l2.068-5.72L18.688 1.662z" />
+                        </svg>
+                      </button>
+                      <button
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setDeleteEventModal({
+                            open: true,
+                            serviceId: service.id,
+                            eventTitle: service.title,
+                            eventDate: service.date,
+                          });
+                        }}
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-full bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white transition-colors"
+                        title="Delete Event"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
 
   return (
     <div>
@@ -658,142 +779,85 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
       )}
 
       {activeTab === 'TABLE' && (
-        <div className="animate-in fade-in slide-in-from-bottom-2">
-          <div className="bg-white overflow-hidden p-4 border-2 border-brand-black">
-            <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-4">
-              <div>
-                <h2 className="text-xl font-bold uppercase">
-                  Schedule {new Date(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-                </h2>
-                <p className="text-xs font-bold text-brand-black/60 mt-1">
-                  (Click to edit)
-                </p>
-              </div>
-              <div className="flex justify-between items-center bg-brand-white px-4 py-2 border-4 border-brand-black shadow-[4px_4px_0_0_#111111] min-w-[280px]">
-                <button 
-                  onClick={handlePrevMonth}
-                  className="font-black text-2xl hover:text-brand-blue hover:scale-110 transition-transform px-2"
+        <div className="animate-in fade-in slide-in-from-bottom-2 space-y-6">
+          <div className="bg-brand-white p-4 border-4 border-brand-black shadow-[4px_4px_0_0_#111111] flex flex-col md:flex-row justify-between md:items-center gap-4">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-[0.2em] text-brand-black/45">Monthly schedule workflow</p>
+              <h2 className="editorial-heading text-2xl text-brand-black">
+                {new Date(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              </h2>
+            </div>
+            <div className="flex justify-between items-center bg-brand-white px-4 py-2 border-4 border-brand-black shadow-[4px_4px_0_0_#0038FF] min-w-[280px]">
+              <button onClick={handlePrevMonth} className="font-black text-2xl hover:text-brand-blue hover:scale-110 transition-transform px-2">&lt;</button>
+              <div className="flex-1 flex justify-center">
+                <select
+                  value={selectedMonth}
+                  onChange={(event) => setSelectedMonth(event.target.value)}
+                  className="border-none bg-transparent font-bold text-lg outline-none cursor-pointer uppercase text-center"
                 >
-                  &lt;
-                </button>
-                <div className="flex-1 flex justify-center">
-                  <select 
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
-                    className="border-none bg-transparent font-bold text-lg outline-none cursor-pointer uppercase text-center"
-                  >
-                    {Array.from(new Set([...allAvailableMonths, selectedMonth])).sort().map((m: any) => {
-                      const [year, month] = m.split('-');
-                      const dateObj = new Date(parseInt(year), parseInt(month) - 1, 1);
-                      return (
-                        <option key={m} value={m}>
-                          {dateObj.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                        </option>
-                      );
-                    })}
-                  </select>
+                  {Array.from(new Set([...allAvailableMonths, selectedMonth])).sort().map((monthValue: any) => {
+                    const [year, month] = monthValue.split('-');
+                    const dateObj = new Date(parseInt(year), parseInt(month) - 1, 1);
+                    return <option key={monthValue} value={monthValue}>{dateObj.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</option>;
+                  })}
+                </select>
+              </div>
+              <button onClick={handleNextMonth} className="font-black text-2xl hover:text-brand-blue hover:scale-110 transition-transform px-2">&gt;</button>
+            </div>
+          </div>
+
+          {selectedSnapshot ? (
+            <section className="bg-brand-white border-4 border-brand-black shadow-[6px_6px_0_0_#FF2E93] overflow-hidden">
+              <div className="bg-brand-pink/10 border-b-4 border-brand-black px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 bg-brand-pink text-brand-white border-2 border-brand-black flex items-center justify-center shrink-0 font-black">✓</div>
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-pink">Frozen</p>
+                    <h3 className="editorial-heading text-xl">MEMBERS&apos; VOTES</h3>
+                    <p className="text-xs font-bold text-brand-black/55 mt-0.5">
+                      Frozen by {selectedSnapshot.frozen_by_name} on {new Date(selectedSnapshot.frozen_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
+                    </p>
+                  </div>
                 </div>
-                <button 
-                  onClick={handleNextMonth}
-                  className="font-black text-2xl hover:text-brand-blue hover:scale-110 transition-transform px-2"
-                >
-                  &gt;
-                </button>
+                <span className="self-start sm:self-auto bg-brand-black text-brand-white border-2 border-brand-black px-3 py-1 text-[10px] font-black tracking-widest">FROZEN</span>
+              </div>
+              {renderScheduleTable(frozenGridData, false)}
+            </section>
+          ) : (
+            <section className="bg-brand-yellow/15 border-4 border-brand-black shadow-[6px_6px_0_0_#FACC15] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 bg-brand-yellow border-2 border-brand-black flex items-center justify-center shrink-0 font-black text-lg">!</div>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-black/50">Before editing</p>
+                  <h3 className="editorial-heading text-xl">FREEZE MEMBERS&apos; VOTES</h3>
+                  <p className="text-sm font-bold text-brand-black/60 max-w-2xl mt-1">
+                    Save an immutable copy of everyone&apos;s choices before you start adjusting the official schedule.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                disabled={filteredGridData.length === 0}
+                onClick={() => setFreezeMonthModalOpen(true)}
+                className="bg-brand-black text-brand-white whitespace-nowrap shadow-[4px_4px_0_0_#FF2E93]"
+              >
+                FREEZE VOTES
+              </Button>
+            </section>
+          )}
+
+          <section className="bg-brand-white border-4 border-brand-black shadow-[6px_6px_0_0_#0038FF] overflow-hidden">
+            <div className="bg-brand-blue/10 border-b-4 border-brand-black px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-blue">Official</p>
+                <h3 className="editorial-heading text-xl">FINAL</h3>
+                <p className="text-xs font-bold text-brand-black/55 mt-0.5">Every edit is saved automatically. Members only see this version.</p>
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[700px]">
-                <thead>
-                  <tr className="border-b-2 border-brand-black">
-                    <th className="p-2 border-r-2 border-brand-black w-1/5">Event</th>
-                    <th className="p-2 border-r-2 border-brand-black w-1/6">Date</th>
-                    <th className="p-2 border-r-2 border-brand-black w-1/4">Singer</th>
-                    <th className="p-2 border-r-2 border-brand-black w-1/4">Musician</th>
-                    <th className="p-2 border-r-2 border-brand-black w-1/6">Sound</th>
-                    <th className="p-2 w-12 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredGridData.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="p-4 text-center font-bold opacity-50">No events found</td>
-                    </tr>
-                  ) : (
-                    filteredGridData.map((s: any) => {
-                      const dateObj = new Date(s.date + 'T00:00:00');
-                      const dateStr = `${dateObj.getDate()}/${dateObj.getMonth() + 1}/${dateObj.getFullYear()}`;
-                      const renderMembers = (members: any[]) => members.length > 0 ? (
-                        <div className="space-y-1">
-                          {members.map((member: any) => (
-                            <div key={member.id} className="leading-snug">
-                              {member.full_name}{member.role_detail ? ` (${member.role_detail})` : ''}
-                            </div>
-                          ))}
-                        </div>
-                      ) : <span className="opacity-40 italic">None</span>;
-                      
-                      return (
-                        <tr 
-                          key={s.id} 
-                          className="border-b border-brand-black last:border-b-0 hover:bg-brand-pink/10 transition-colors group"
-                        >
-                          <td className="p-2 border-r border-brand-black font-bold cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">
-                            <div className="flex items-start justify-between gap-2">
-                              <span>
-                                <span className="block">{s.title || ''}</span>
-                                {s.notes && <span className="block text-[11px] font-bold italic text-brand-red mt-0.5">{s.notes}</span>}
-                              </span>
-                              <span className="text-[10px] bg-brand-pink text-white font-extrabold px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-[1px_1px_0_0_#111111]">
-                                Edit
-                              </span>
-                            </div>
-                          </td>
-                          <td className="p-2 border-r border-brand-black text-center whitespace-nowrap cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{dateStr}</td>
-                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(sortVocalAssignments(s.singer))}</td>
-                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(sortMusicianAssignments(s.musician))}</td>
-                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(s.sound)}</td>
-                          <td className="p-2 text-center">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openEditEvent(s);
-                              }}
-                              className="w-7 h-7 mr-1 inline-flex items-center justify-center rounded-full bg-brand-blue/10 hover:bg-brand-blue text-brand-blue hover:text-white transition-colors"
-                              title="Edit Event"
-                            >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 3.487l3.651 3.651M18.688 1.662a2.582 2.582 0 113.65 3.65L8.72 18.932 3 21l2.068-5.72L18.688 1.662z" />
-                              </svg>
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteEventModal({
-                                  open: true,
-                                  serviceId: s.id,
-                                  eventTitle: s.title,
-                                  eventDate: s.date
-                                });
-                              }}
-                              className="w-7 h-7 inline-flex items-center justify-center rounded-full bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white transition-colors"
-                              title="Delete Event"
-                            >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                              </svg>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div className="mt-4 text-center opacity-70 font-bold text-sm">
-            (You can easily take a screenshot of this table)
-          </div>
+            {renderScheduleTable(filteredGridData, true)}
+          </section>
+
+          <div className="text-center opacity-60 font-bold text-sm">MEMBERS&apos; VOTES stay frozen. FINAL saves every change automatically.</div>
         </div>
       )}
 
@@ -1262,6 +1326,35 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
               </Dialog.Close>
               <Button variant="primary" className="bg-brand-red shadow-[4px_4px_0_0_#111111]" onClick={confirmDeleteUser}>
                 YES, DELETE
+              </Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* FREEZE MONTH CONFIRMATION */}
+      <Dialog.Root open={freezeMonthModalOpen} onOpenChange={(open) => !loading && setFreezeMonthModalOpen(open)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 bg-brand-black/60 backdrop-blur-sm z-[90] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <Dialog.Content className="fixed left-[50%] top-[50%] z-[90] w-[95vw] max-w-md translate-x-[-50%] translate-y-[-50%] bg-brand-cream border-8 border-brand-black p-7 shadow-[12px_12px_0_0_#FACC15] outline-none">
+            <div className="w-12 h-12 bg-brand-yellow border-4 border-brand-black flex items-center justify-center font-black text-2xl mb-4">!</div>
+            <Dialog.Title className="editorial-heading text-3xl mb-2">FREEZE MEMBERS&apos; VOTES?</Dialog.Title>
+            <Dialog.Description className="text-sm font-bold text-brand-black/70 mb-6 leading-relaxed">
+              This will permanently save the current Table View for{' '}
+              <span className="text-brand-pink font-black">
+                {new Date(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              </span>.
+              You can continue editing the official schedule, but this frozen vote snapshot cannot be replaced.
+            </Dialog.Description>
+            <div className="bg-brand-white border-2 border-brand-black p-3 mb-6 text-xs font-bold">
+              {filteredGridData.length} event{filteredGridData.length === 1 ? '' : 's'} and their current assignments will be captured.
+            </div>
+            <div className="flex justify-end gap-3">
+              <Dialog.Close asChild>
+                <Button type="button" variant="outline" disabled={loading}>CANCEL</Button>
+              </Dialog.Close>
+              <Button type="button" disabled={loading} onClick={confirmFreezeMonth} className="bg-brand-black text-brand-white shadow-[4px_4px_0_0_#FF2E93]">
+                {loading ? 'FREEZING...' : 'FREEZE'}
               </Button>
             </div>
           </Dialog.Content>

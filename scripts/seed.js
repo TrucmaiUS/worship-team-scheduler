@@ -46,6 +46,14 @@ db.exec(`
     CHECK ((user_id IS NOT NULL AND guest_name IS NULL) OR (user_id IS NULL AND guest_name IS NOT NULL)),
     UNIQUE(service_id, user_id)
   );
+
+  CREATE TABLE IF NOT EXISTS schedule_snapshots (
+    month_key TEXT PRIMARY KEY,
+    snapshot_data TEXT NOT NULL,
+    frozen_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    frozen_by TEXT,
+    FOREIGN KEY (frozen_by) REFERENCES users(id) ON DELETE SET NULL
+  );
 `);
 
 // Check if admin exists

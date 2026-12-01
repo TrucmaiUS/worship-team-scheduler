@@ -152,6 +152,84 @@ export async function adminUpdateService(
   }
 }
 
+export async function adminFreezeMonthSnapshot(monthKey: string) {
+  const session = await getSession();
+  if (!session || session.role !== 'ADMIN') return { error: 'Unauthorized' };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey)) {
+    return { error: 'Invalid month' };
+  }
+
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+
+    const existing = await client.query(
+      'SELECT month_key FROM schedule_snapshots WHERE month_key = $1',
+      [monthKey]
+    );
+    if (existing.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return { error: 'Vote results for this month have already been frozen.' };
+    }
+
+    const { rows: services } = await client.query(
+      `SELECT id, title, date, start_time, end_time, notes
+       FROM services
+       WHERE date LIKE $1
+       ORDER BY date ASC, start_time ASC`,
+      [`${monthKey}-%`]
+    );
+    if (services.length === 0) {
+      await client.query('ROLLBACK');
+      return { error: 'There are no events to freeze for this month.' };
+    }
+
+    const serviceIds = services.map((service: any) => service.id);
+    const { rows: registrations } = await client.query(
+      `SELECT r.id, r.service_id, r.team, r.role_detail, r.user_id,
+              COALESCE(u.full_name, r.guest_name) AS full_name,
+              (r.user_id IS NULL) AS is_guest
+       FROM registrations r
+       LEFT JOIN users u ON r.user_id = u.id
+       WHERE r.service_id = ANY($1::text[])
+       ORDER BY r.created_at ASC`,
+      [serviceIds]
+    );
+
+    const snapshotServices = services.map((service: any) => {
+      const serviceRegistrations = registrations.filter((registration: any) => registration.service_id === service.id);
+      const mapAssignment = (registration: any) => ({
+        id: registration.user_id || `guest_${registration.id}`,
+        registration_id: registration.id,
+        full_name: registration.full_name,
+        role_detail: registration.role_detail,
+        is_guest: registration.is_guest,
+      });
+
+      return {
+        ...service,
+        sound: serviceRegistrations.filter((registration: any) => registration.team === 'SOUND').map(mapAssignment),
+        singer: serviceRegistrations.filter((registration: any) => registration.team === 'SINGER').map(mapAssignment),
+        musician: serviceRegistrations.filter((registration: any) => registration.team === 'MUSICIAN').map(mapAssignment),
+      };
+    });
+
+    await client.query(
+      `INSERT INTO schedule_snapshots (month_key, snapshot_data, frozen_by)
+       VALUES ($1, $2::jsonb, $3)`,
+      [monthKey, JSON.stringify({ version: 1, services: snapshotServices }), session.id]
+    );
+    await client.query('COMMIT');
+    revalidatePath('/admin');
+    return { success: true };
+  } catch (err: any) {
+    await client.query('ROLLBACK');
+    return { error: err.message || 'Failed to freeze vote results' };
+  } finally {
+    client.release();
+  }
+}
+
 export async function adminDeleteUser(userId: string) {
   const session = await getSession();
   if (!session || session.role !== 'ADMIN') return { error: 'Unauthorized' };
