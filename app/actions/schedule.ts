@@ -20,18 +20,18 @@ export async function joinService(serviceId: string, team: string, roleDetail: s
     let roleCheck;
     if (team === 'SOUND') {
       roleCheck = await db.query(
-        `SELECT r.id, u.full_name as user_name 
-         FROM registrations r 
-         JOIN users u ON r.user_id = u.id 
-         WHERE r.service_id = $1 AND r.team = 'SOUND' AND r.user_id != $2`,
+        `SELECT r.id, COALESCE(u.full_name, r.guest_name) as user_name
+         FROM registrations r
+         LEFT JOIN users u ON r.user_id = u.id
+         WHERE r.service_id = $1 AND r.team = 'SOUND' AND r.user_id IS DISTINCT FROM $2`,
         [serviceId, session.id]
       );
     } else {
       roleCheck = await db.query(
-        `SELECT r.id, u.full_name as user_name 
-         FROM registrations r 
-         JOIN users u ON r.user_id = u.id 
-         WHERE r.service_id = $1 AND r.team = $2 AND LOWER(COALESCE(r.role_detail, '')) = LOWER($3) AND r.user_id != $4`,
+        `SELECT r.id, COALESCE(u.full_name, r.guest_name) as user_name
+         FROM registrations r
+         LEFT JOIN users u ON r.user_id = u.id
+         WHERE r.service_id = $1 AND r.team = $2 AND LOWER(COALESCE(r.role_detail, '')) = LOWER($3) AND r.user_id IS DISTINCT FROM $4`,
         [serviceId, team, roleDetail, session.id]
       );
     }
@@ -62,18 +62,18 @@ export async function changeRole(serviceId: string, newTeam: string, roleDetail:
     let roleCheck;
     if (newTeam === 'SOUND') {
       roleCheck = await db.query(
-        `SELECT r.id, u.full_name as user_name 
-         FROM registrations r 
-         JOIN users u ON r.user_id = u.id 
-         WHERE r.service_id = $1 AND r.team = 'SOUND' AND r.user_id != $2`,
+        `SELECT r.id, COALESCE(u.full_name, r.guest_name) as user_name
+         FROM registrations r
+         LEFT JOIN users u ON r.user_id = u.id
+         WHERE r.service_id = $1 AND r.team = 'SOUND' AND r.user_id IS DISTINCT FROM $2`,
         [serviceId, session.id]
       );
     } else {
       roleCheck = await db.query(
-        `SELECT r.id, u.full_name as user_name 
-         FROM registrations r 
-         JOIN users u ON r.user_id = u.id 
-         WHERE r.service_id = $1 AND r.team = $2 AND LOWER(COALESCE(r.role_detail, '')) = LOWER($3) AND r.user_id != $4`,
+        `SELECT r.id, COALESCE(u.full_name, r.guest_name) as user_name
+         FROM registrations r
+         LEFT JOIN users u ON r.user_id = u.id
+         WHERE r.service_id = $1 AND r.team = $2 AND LOWER(COALESCE(r.role_detail, '')) = LOWER($3) AND r.user_id IS DISTINCT FROM $4`,
         [serviceId, newTeam, roleDetail, session.id]
       );
     }

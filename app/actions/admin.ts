@@ -14,16 +14,21 @@ export async function addService(formData: FormData) {
   const date = formData.get('date') as string;
   const start_time = formData.get('start_time') as string;
   const end_time = formData.get('end_time') as string;
+  const notes = ((formData.get('notes') as string) || '').trim();
 
-  if (!title || !date || !start_time || !end_time) {
+  const cleanTitle = title?.trim();
+  if (!cleanTitle || !date || !start_time || !end_time) {
     return { error: 'Please fill in all required fields' };
+  }
+  if (cleanTitle.length > 150 || notes.length > 300) {
+    return { error: 'Title or note is too long' };
   }
 
   try {
     const id = `s_${Date.now()}`;
     await db.query(
-      'INSERT INTO services (id, title, date, start_time, end_time) VALUES ($1, $2, $3, $4, $5)',
-      [id, title, date, start_time, end_time]
+      'INSERT INTO services (id, title, date, start_time, end_time, notes) VALUES ($1, $2, $3, $4, $5, $6)',
+      [id, cleanTitle, date, start_time, end_time, notes || null]
     );
 
     revalidatePath('/admin');

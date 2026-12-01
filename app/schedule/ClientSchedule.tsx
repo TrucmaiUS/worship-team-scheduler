@@ -144,6 +144,7 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
             </h3>
           )}
           <h2 className="editorial-heading text-2xl mb-1 leading-tight">{service.title}</h2>
+          {service.notes && <p className="text-xs leading-snug text-brand-black/55 italic mb-1">{service.notes}</p>}
           <p className="font-bold opacity-80 mb-4 text-sm">{service.start_time} - {service.end_time}</p>
         </div>
 
@@ -284,13 +285,14 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                       return (
                         <div key={s.id} 
                              title={hoverText}
-                             className={`text-[10px] md:text-xs font-bold leading-tight border border-brand-pink/30 rounded p-1 truncate cursor-pointer hover:bg-brand-pink/10 transition-colors ${isUserServing ? 'bg-brand-blue text-brand-white border-brand-blue' : 'bg-white text-brand-black/70'}`}
+                             className={`text-[10px] md:text-xs font-bold leading-tight border border-brand-pink/30 rounded p-1 cursor-pointer hover:bg-brand-pink/10 transition-colors ${isUserServing ? 'bg-brand-blue text-brand-white border-brand-blue' : 'bg-white text-brand-black/70'}`}
                              onClick={() => {
                                const rReg = isUserServing ? registrationsMap[s.id].find((r:any) => r.user_id === userId) : null;
                                handleOpenModal(s.id, rReg ? rReg.team : null, rReg ? rReg.role_detail : null);
                              }}
                         >
-                          {s.start_time} {s.title}
+                          <span className="block truncate">{s.start_time} {s.title}</span>
+                          {s.notes && <span className="block truncate text-[9px] font-medium italic opacity-60 mt-0.5">{s.notes}</span>}
                         </div>
                       )
                     })}
@@ -367,7 +369,8 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                         className={`border-b border-brand-black last:border-b-0 hover:bg-brand-black/5 ${isUserServing ? 'bg-brand-blue/5' : ''}`}
                       >
                         <td className="p-2.5 border-r border-brand-black font-bold">
-                          {s.title || ''}
+                          <span className="block">{s.title || ''}</span>
+                          {s.notes && <span className="block text-[11px] font-medium italic text-brand-black/50 mt-0.5">{s.notes}</span>}
                         </td>
                         <td className="p-2.5 border-r border-brand-black text-center font-medium whitespace-nowrap">
                           {dateStr}

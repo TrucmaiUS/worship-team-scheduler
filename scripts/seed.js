@@ -28,7 +28,7 @@ db.exec(`
     date TEXT NOT NULL,
     start_time TEXT NOT NULL,
     end_time TEXT NOT NULL,
-    location TEXT NOT NULL,
+    location TEXT,
     notes TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
@@ -36,11 +36,14 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS registrations (
     id TEXT PRIMARY KEY,
     service_id TEXT NOT NULL,
-    user_id TEXT NOT NULL,
+    user_id TEXT,
+    guest_name TEXT,
     team TEXT NOT NULL,
+    role_detail TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CHECK ((user_id IS NOT NULL AND guest_name IS NULL) OR (user_id IS NULL AND guest_name IS NOT NULL)),
     UNIQUE(service_id, user_id)
   );
 `);

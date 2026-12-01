@@ -52,6 +52,17 @@ export function AddEventButton() {
                   className="w-full p-3 border-4 border-brand-black focus:outline-none focus:ring-4 focus:ring-brand-pink/30 bg-brand-cream"
                 />
               </div>
+
+              <div>
+                <label className="block font-bold mb-2 uppercase tracking-widest text-sm opacity-70">Note <span className="normal-case tracking-normal font-medium">(optional)</span></label>
+                <textarea
+                  name="notes"
+                  rows={2}
+                  maxLength={300}
+                  placeholder="A short note shown below the event title"
+                  className="w-full resize-none p-3 border-4 border-brand-black focus:outline-none focus:ring-4 focus:ring-brand-pink/30 bg-brand-cream"
+                />
+              </div>
               
               <div>
                 <label className="block font-bold mb-2 uppercase tracking-widest text-sm opacity-70">Date</label>

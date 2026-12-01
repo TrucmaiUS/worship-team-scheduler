@@ -39,11 +39,26 @@ export default async function AdminPage() {
   // Build grid data for services
   const gridData = services.map((s: any) => {
     const serviceRegs = registrations.filter((r: any) => r.service_id === s.id);
+    const mapRegistration = (r: any) => {
+      const user = r.user_id ? users.find((u: any) => u.id === r.user_id) : null;
+      if (user) return { ...user, registration_id: r.id, role_detail: r.role_detail, is_guest: false };
+      if (r.guest_name) {
+        return {
+          id: `guest_${r.id}`,
+          registration_id: r.id,
+          full_name: r.guest_name,
+          avatar_url: null,
+          role_detail: r.role_detail,
+          is_guest: true,
+        };
+      }
+      return null;
+    };
     return {
       ...s,
-      sound: serviceRegs.filter((r: any) => r.team === 'SOUND').map((r: any) => { const u = users.find((u: any) => u.id === r.user_id); return u ? { ...u, role_detail: r.role_detail } : null; }).filter(Boolean),
-      singer: serviceRegs.filter((r: any) => r.team === 'SINGER').map((r: any) => { const u = users.find((u: any) => u.id === r.user_id); return u ? { ...u, role_detail: r.role_detail } : null; }).filter(Boolean),
-      musician: serviceRegs.filter((r: any) => r.team === 'MUSICIAN').map((r: any) => { const u = users.find((u: any) => u.id === r.user_id); return u ? { ...u, role_detail: r.role_detail } : null; }).filter(Boolean),
+      sound: serviceRegs.filter((r: any) => r.team === 'SOUND').map(mapRegistration).filter(Boolean),
+      singer: serviceRegs.filter((r: any) => r.team === 'SINGER').map(mapRegistration).filter(Boolean),
+      musician: serviceRegs.filter((r: any) => r.team === 'MUSICIAN').map(mapRegistration).filter(Boolean),
     };
   });
 

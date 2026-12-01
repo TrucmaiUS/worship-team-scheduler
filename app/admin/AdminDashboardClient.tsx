@@ -3,9 +3,17 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Avatar } from '@/components/ui/Avatar';
-import { adminAssignMember, adminRemoveAssignment, adminDeleteUser, adminDeleteService } from './actions';
+import {
+  adminAssignGuestMember,
+  adminAssignMember,
+  adminDeleteService,
+  adminDeleteUser,
+  adminRemoveAssignment,
+  adminUpdateService,
+} from './actions';
 import * as Dialog from '@radix-ui/react-dialog';
 import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
 
 const ROSTER_GROUPS = [
   {
@@ -38,6 +46,7 @@ const ROSTER_GROUPS = [
 ];
 
 export default function AdminDashboardClient({ gridData, allUsers }: any) {
+  const router = useRouter();
   const assignableUsers = allUsers.filter((u: any) => u.role !== 'ADMIN');
   const [activeTab, setActiveTab] = useState<'SCHEDULE' | 'TABLE' | 'MEMBERS'>('SCHEDULE');
   const [modalState, setModalState] = useState<{ open: boolean, serviceId: string, team: string }>({
@@ -45,10 +54,9 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
     serviceId: '',
     team: ''
   });
-  const [removeModalState, setRemoveModalState] = useState<{ open: boolean, serviceId: string, userId: string }>({
+  const [removeModalState, setRemoveModalState] = useState<{ open: boolean, registrationId: string }>({
     open: false,
-    serviceId: '',
-    userId: ''
+    registrationId: '',
   });
   const [deleteUserModal, setDeleteUserModal] = useState<{ open: boolean, userId: string, userName: string }>({
     open: false,
@@ -62,6 +70,10 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
     eventDate: ''
   });
   const [roleDetails, setRoleDetails] = useState<Record<string, string>>({});
+  const [guestName, setGuestName] = useState('');
+  const [guestRoleDetail, setGuestRoleDetail] = useState('');
+  const [editEvent, setEditEvent] = useState<any | null>(null);
+  const [editEventError, setEditEventError] = useState('');
   const [loading, setLoading] = useState(false);
 
   // Table View Manage Service Modal State
@@ -138,19 +150,78 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
     }
   };
 
-  const handleRemove = (serviceId: string, userId: string) => {
-    setRemoveModalState({ open: true, serviceId, userId });
+  const handleAssignGuest = async () => {
+    const detail = guestRoleDetail || null;
+    if (!guestName.trim()) {
+      toast.error('Please enter a guest name.');
+      return;
+    }
+    if (!detail && (modalState.team === 'SINGER' || modalState.team === 'MUSICIAN')) {
+      toast.error('Please select a specific role before assigning.');
+      return;
+    }
+
+    setLoading(true);
+    const res = await adminAssignGuestMember(modalState.serviceId, guestName, modalState.team, detail);
+    setLoading(false);
+    if (res?.error) {
+      toast.error(res.error);
+    } else {
+      toast.success(`${guestName.trim()} added successfully!`);
+      setGuestName('');
+      setGuestRoleDetail('');
+      setModalState({ open: false, serviceId: '', team: '' });
+    }
+  };
+
+  const handleRemove = (registrationId: string) => {
+    setRemoveModalState({ open: true, registrationId });
   };
 
   const confirmRemove = async () => {
     try {
-      await adminRemoveAssignment(removeModalState.serviceId, removeModalState.userId);
+      const res = await adminRemoveAssignment(removeModalState.registrationId);
+      if (res?.error) throw new Error(res.error);
       toast.success('Member removed!');
     } catch (e: any) {
       toast.error('Failed to remove member: ' + e.message);
     } finally {
-      setRemoveModalState({ open: false, serviceId: '', userId: '' });
+      setRemoveModalState({ open: false, registrationId: '' });
     }
+  };
+
+  const openEditEvent = (service: any) => {
+    setManageServiceId(null);
+    setEditEvent({
+      id: service.id,
+      title: service.title || '',
+      date: service.date || '',
+      start_time: service.start_time || '',
+      end_time: service.end_time || '',
+      notes: service.notes || '',
+    });
+    setEditEventError('');
+  };
+
+  const handleEditEventSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editEvent) return;
+    setLoading(true);
+    setEditEventError('');
+    const result = await adminUpdateService(editEvent.id, {
+      title: editEvent.title,
+      date: editEvent.date,
+      startTime: editEvent.start_time,
+      endTime: editEvent.end_time,
+      notes: editEvent.notes,
+    });
+    setLoading(false);
+    if (result?.error) {
+      setEditEventError(result.error);
+      return;
+    }
+    toast.success('Event updated successfully!');
+    setEditEvent(null);
   };
 
   const confirmDeleteUser = async () => {
@@ -194,6 +265,9 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
               <div key={u.id} className="text-xs font-bold flex justify-between items-center group bg-brand-white border border-brand-black/30 px-2 py-1 rounded shadow-[1px_1px_0_0_#111111] mb-1.5">
                 <span className="flex items-center gap-1.5 truncate">
                   <span className="text-brand-black">✓ {u.full_name}</span>
+                  {u.is_guest && (
+                    <span className="bg-brand-yellow/30 text-brand-black/70 px-1.5 rounded text-[9px] font-extrabold border border-brand-black/20">GUEST</span>
+                  )}
                   {u.role_detail && (
                     <span className="bg-brand-black/5 text-brand-black/70 px-1.5 py-0.2 rounded text-[10px] font-extrabold border border-brand-black/15">
                       {u.role_detail}
@@ -201,7 +275,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                   )}
                 </span>
                 <button 
-                  onClick={() => handleRemove(service.id, u.id)}
+                  onClick={() => handleRemove(u.registration_id)}
                   className="w-4 h-4 rounded-full bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white flex items-center justify-center transition-colors shrink-0 ml-1"
                   title="Remove"
                 >
@@ -327,7 +401,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                 key={tab.id}
                 onClick={() => {
                   if (tab.id === 'STATISTICS') {
-                    window.location.href = '/admin/statistics';
+                    router.push('/admin/statistics');
                   } else {
                     setActiveTab(tab.id as any);
                   }
@@ -372,22 +446,34 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                               <h3 className="font-bold uppercase tracking-widest text-brand-pink text-xs">
                                 {new Date(service.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
                               </h3>
-                              <button
-                                onClick={() => setDeleteEventModal({
-                                  open: true,
-                                  serviceId: service.id,
-                                  eventTitle: service.title,
-                                  eventDate: service.date
-                                })}
-                                className="w-5 h-5 rounded-full bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white flex items-center justify-center transition-colors shrink-0"
-                                title="Delete Event"
-                              >
-                                <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                              </button>
+                              <div className="flex gap-1">
+                                <button
+                                  onClick={() => openEditEvent(service)}
+                                  className="w-5 h-5 rounded-full bg-brand-blue/10 hover:bg-brand-blue text-brand-blue hover:text-white flex items-center justify-center transition-colors shrink-0"
+                                  title="Edit Event"
+                                >
+                                  <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 3.487l3.651 3.651M18.688 1.662a2.582 2.582 0 113.65 3.65L8.72 18.932 3 21l2.068-5.72L18.688 1.662z" />
+                                  </svg>
+                                </button>
+                                <button
+                                  onClick={() => setDeleteEventModal({
+                                    open: true,
+                                    serviceId: service.id,
+                                    eventTitle: service.title,
+                                    eventDate: service.date
+                                  })}
+                                  className="w-5 h-5 rounded-full bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white flex items-center justify-center transition-colors shrink-0"
+                                  title="Delete Event"
+                                >
+                                  <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                  </svg>
+                                </button>
+                              </div>
                             </div>
                             <h2 className="editorial-heading text-xl mb-1 leading-tight text-brand-black">{service.title}</h2>
+                            {service.notes && <p className="text-[11px] leading-snug text-brand-black/55 italic mb-1">{service.notes}</p>}
                             <p className="font-bold opacity-80 mb-3 text-xs">{service.start_time} - {service.end_time}</p>
                           </div>
 
@@ -403,7 +489,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                                   <span key={s.id} className="inline-flex items-center gap-1.5 bg-brand-white border-2 border-brand-black px-2.5 py-1 text-xs font-bold shadow-[2px_2px_0_0_#111111] rounded-md transition-transform hover:-translate-y-0.5">
                                     <span className="text-brand-black">{s.role_detail ? `${s.full_name} (${s.role_detail})` : s.full_name}</span>
                                     <button 
-                                      onClick={() => handleRemove(service.id, s.id)} 
+                                      onClick={() => handleRemove(s.registration_id)}
                                       className="w-4 h-4 rounded-full bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white flex items-center justify-center transition-colors ml-0.5" 
                                       title="Remove"
                                     >
@@ -427,7 +513,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                                   <span key={s.id} className="inline-flex items-center gap-1.5 bg-brand-white border-2 border-brand-black px-2.5 py-1 text-xs font-bold shadow-[2px_2px_0_0_#111111] rounded-md transition-transform hover:-translate-y-0.5">
                                     <span className="text-brand-black">{s.role_detail ? `${s.full_name} (${s.role_detail})` : s.full_name}</span>
                                     <button 
-                                      onClick={() => handleRemove(service.id, s.id)} 
+                                      onClick={() => handleRemove(s.registration_id)}
                                       className="w-4 h-4 rounded-full bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white flex items-center justify-center transition-colors ml-0.5" 
                                       title="Remove"
                                     >
@@ -451,7 +537,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                                   <span key={s.id} className="inline-flex items-center gap-1.5 bg-brand-white border-2 border-brand-black px-2.5 py-1 text-xs font-bold shadow-[2px_2px_0_0_#111111] rounded-md transition-transform hover:-translate-y-0.5">
                                     <span className="text-brand-black">{s.role_detail ? `${s.full_name} (${s.role_detail})` : s.full_name}</span>
                                     <button 
-                                      onClick={() => handleRemove(service.id, s.id)} 
+                                      onClick={() => handleRemove(s.registration_id)}
                                       className="w-4 h-4 rounded-full bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white flex items-center justify-center transition-colors ml-0.5" 
                                       title="Remove"
                                     >
@@ -531,22 +617,27 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                                 <h3 className="font-bold text-brand-blue uppercase tracking-widest">{new Date(service.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</h3>
                                 <p className="font-black text-xl">{service.start_time}</p>
                                 <p className="text-sm font-bold opacity-70 mt-1">{service.title}</p>
+                                {service.notes && <p className="text-[11px] leading-snug text-brand-black/50 italic mt-1">{service.notes}</p>}
                               </div>
-                              <button
-                                onClick={() => setDeleteEventModal({
-                                  open: true,
-                                  serviceId: service.id,
-                                  eventTitle: service.title,
-                                  eventDate: service.date
-                                })}
-                                className="mt-3 text-xs font-bold text-brand-red hover:underline flex items-center gap-1 opacity-70 hover:opacity-100 transition-opacity w-fit"
-                                title="Delete Event"
-                              >
-                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                                Delete Event
-                              </button>
+                              <div className="mt-3 flex items-center gap-3">
+                                <button
+                                  onClick={() => openEditEvent(service)}
+                                  className="text-xs font-bold text-brand-blue hover:underline opacity-70 hover:opacity-100 transition-opacity"
+                                >
+                                  Edit Event
+                                </button>
+                                <button
+                                  onClick={() => setDeleteEventModal({
+                                    open: true,
+                                    serviceId: service.id,
+                                    eventTitle: service.title,
+                                    eventDate: service.date
+                                  })}
+                                  className="text-xs font-bold text-brand-red hover:underline opacity-70 hover:opacity-100 transition-opacity"
+                                >
+                                  Delete Event
+                                </button>
+                              </div>
                             </div>
                             
                             {renderTeamCell(service, 'SOUND', service.sound)}
@@ -639,8 +730,11 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                           className="border-b border-brand-black last:border-b-0 hover:bg-brand-pink/10 transition-colors group"
                         >
                           <td className="p-2 border-r border-brand-black font-bold cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">
-                            <div className="flex items-center justify-between gap-2">
-                              <span>{s.title || ''}</span>
+                            <div className="flex items-start justify-between gap-2">
+                              <span>
+                                <span className="block">{s.title || ''}</span>
+                                {s.notes && <span className="block text-[11px] font-medium italic text-brand-black/50 mt-0.5">{s.notes}</span>}
+                              </span>
                               <span className="text-[10px] bg-brand-pink text-white font-extrabold px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-[1px_1px_0_0_#111111]">
                                 Edit
                               </span>
@@ -651,6 +745,18 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                           <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{musicians || <span className="opacity-40 italic">None</span>}</td>
                           <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{sounds || <span className="opacity-40 italic">None</span>}</td>
                           <td className="p-2 text-center">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditEvent(s);
+                              }}
+                              className="w-7 h-7 mr-1 inline-flex items-center justify-center rounded-full bg-brand-blue/10 hover:bg-brand-blue text-brand-blue hover:text-white transition-colors"
+                              title="Edit Event"
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 3.487l3.651 3.651M18.688 1.662a2.582 2.582 0 113.65 3.65L8.72 18.932 3 21l2.068-5.72L18.688 1.662z" />
+                              </svg>
+                            </button>
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -737,7 +843,13 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
       )}
 
       {/* MODAL */}
-      <Dialog.Root open={modalState.open} onOpenChange={(open) => !open && setModalState({ open: false, serviceId: '', team: '' })}>
+      <Dialog.Root open={modalState.open} onOpenChange={(open) => {
+        if (!open) {
+          setModalState({ open: false, serviceId: '', team: '' });
+          setGuestName('');
+          setGuestRoleDetail('');
+        }
+      }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 bg-brand-black/50 backdrop-blur-sm z-50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
           <Dialog.Content className="fixed left-[50%] top-[50%] z-50 w-[95vw] max-w-xl translate-x-[-50%] translate-y-[-50%] bg-brand-cream border-8 border-brand-black p-8 shadow-[12px_12px_0_0_#FFA6C9] max-h-[80vh] flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] outline-none">
@@ -835,6 +947,51 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                 );
               })}
             </div>
+            <div className="border-4 border-brand-black bg-brand-white p-3 shadow-[3px_3px_0_0_#0038FF]">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div>
+                  <h3 className="font-black uppercase tracking-wider text-sm">Add someone outside the user list</h3>
+                  <p className="text-[11px] font-bold text-brand-black/50">Enter a display name only — no account will be created.</p>
+                </div>
+                <span className="text-[10px] font-black bg-brand-yellow/40 border-2 border-brand-black px-2 py-1">GUEST</span>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  value={guestName}
+                  onChange={(event) => setGuestName(event.target.value)}
+                  maxLength={100}
+                  placeholder="Guest name"
+                  className="min-w-0 flex-1 border-2 border-brand-black px-3 py-2 text-sm font-bold bg-brand-cream focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                />
+                {modalState.team !== 'SOUND' && (
+                  <select
+                    value={guestRoleDetail}
+                    onChange={(event) => setGuestRoleDetail(event.target.value)}
+                    className="border-2 border-brand-black px-2 py-2 text-xs font-bold bg-brand-white focus:outline-none"
+                  >
+                    <option value="">Select role</option>
+                    {(modalState.team === 'SINGER'
+                      ? ['Vocal 1', 'Vocal 2', 'Vocal 3']
+                      : ['E-Guitar', 'Acoustic Guitar', 'Bass', 'Drum', 'Piano']
+                    ).map((role) => {
+                      const isTaken = modalState.team === 'SINGER'
+                        ? takenSingerRoles.includes(role.toLowerCase())
+                        : takenMusicianRoles.includes(role.toLowerCase());
+                      return <option key={role} value={role} disabled={isTaken}>{role}{isTaken ? ' (Taken)' : ''}</option>;
+                    })}
+                  </select>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={loading || !guestName.trim() || (modalState.team !== 'SOUND' && !guestRoleDetail)}
+                  onClick={handleAssignGuest}
+                  className="h-auto min-h-9 bg-brand-blue text-white"
+                >
+                  ADD GUEST
+                </Button>
+              </div>
+            </div>
             <div className="flex justify-end mt-4">
               <Dialog.Close asChild>
                 <Button variant="ghost">CLOSE</Button>
@@ -866,21 +1023,35 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                         return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
                       })()} ({selectedManageService.start_time} - {selectedManageService.end_time})
                     </p>
+                    {selectedManageService.notes && (
+                      <p className="text-[11px] italic text-brand-black/50 mt-1">{selectedManageService.notes}</p>
+                    )}
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDeleteEventModal({
-                      open: true,
-                      serviceId: selectedManageService.id,
-                      eventTitle: selectedManageService.title,
-                      eventDate: selectedManageService.date
-                    })}
-                    className="border-2 border-brand-red text-brand-red hover:bg-brand-red hover:text-white text-xs h-7 px-2 font-bold shrink-0"
-                  >
-                    Delete Event
-                  </Button>
+                  <div className="flex gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEditEvent(selectedManageService)}
+                      className="border-2 border-brand-blue text-brand-blue hover:bg-brand-blue hover:text-white text-xs h-7 px-2 font-bold"
+                    >
+                      Edit Event
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDeleteEventModal({
+                        open: true,
+                        serviceId: selectedManageService.id,
+                        eventTitle: selectedManageService.title,
+                        eventDate: selectedManageService.date
+                      })}
+                      className="border-2 border-brand-red text-brand-red hover:bg-brand-red hover:text-white text-xs h-7 px-2 font-bold"
+                    >
+                      Delete Event
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="flex-1 overflow-y-auto space-y-4 pr-1">
@@ -931,6 +1102,9 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                                     <span>✓</span>
                                     <span>{assignee.full_name}</span>
                                   </span>
+                                  {assignee.is_guest && (
+                                    <span className="bg-brand-yellow/30 text-brand-black/70 px-1.5 py-0.5 rounded text-[9px] font-extrabold border border-brand-black/20 shrink-0">GUEST</span>
+                                  )}
                                   <span className="bg-brand-black/5 text-brand-black/70 px-2 py-0.5 rounded text-[11px] font-extrabold border border-brand-black/15 shrink-0">
                                     {slot.roleDetail || slot.label}
                                   </span>
@@ -938,7 +1112,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                                 <button
                                   type="button"
                                   disabled={loading}
-                                  onClick={() => handleRemove(selectedManageService.id, assignee.id)}
+                                  onClick={() => handleRemove(assignee.registration_id)}
                                   className="w-5 h-5 rounded-full bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white flex items-center justify-center transition-colors ml-2 shrink-0"
                                   title="Remove"
                                 >
@@ -1003,6 +1177,9 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                                 <span>✓</span>
                                 <span>{u.full_name}</span>
                               </span>
+                              {u.is_guest && (
+                                <span className="bg-brand-yellow/30 text-brand-black/70 px-1.5 py-0.5 rounded text-[9px] font-extrabold border border-brand-black/20 shrink-0">GUEST</span>
+                              )}
                               {u.role_detail && (
                                 <span className="bg-brand-black/5 text-brand-black/70 px-2 py-0.5 rounded text-[11px] font-extrabold border border-brand-black/15 shrink-0">
                                   {u.role_detail}
@@ -1012,7 +1189,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                             <button
                               type="button"
                               disabled={loading}
-                              onClick={() => handleRemove(selectedManageService.id, u.id)}
+                              onClick={() => handleRemove(u.registration_id)}
                               className="w-5 h-5 rounded-full bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white flex items-center justify-center transition-colors ml-2 shrink-0"
                               title="Remove"
                             >
@@ -1039,7 +1216,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
       </Dialog.Root>
 
       {/* REMOVE MODAL */}
-      <Dialog.Root open={removeModalState.open} onOpenChange={(open) => !open && setRemoveModalState({ open: false, serviceId: '', userId: '' })}>
+      <Dialog.Root open={removeModalState.open} onOpenChange={(open) => !open && setRemoveModalState({ open: false, registrationId: '' })}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 bg-brand-black/50 backdrop-blur-sm z-[70] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
           <Dialog.Content className="fixed left-[50%] top-[50%] z-[70] w-[95vw] max-w-md translate-x-[-50%] translate-y-[-50%] bg-brand-cream border-8 border-brand-black p-8 shadow-[12px_12px_0_0_#FFA6C9] flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] outline-none">
@@ -1080,6 +1257,92 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
         </Dialog.Portal>
       </Dialog.Root>
 
+      {/* EDIT EVENT MODAL */}
+      <Dialog.Root open={!!editEvent} onOpenChange={(open) => {
+        if (!open && !loading) {
+          setEditEvent(null);
+          setEditEventError('');
+        }
+      }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 bg-brand-black/60 backdrop-blur-sm z-[90] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <Dialog.Content className="fixed left-[50%] top-[50%] z-[90] w-[95vw] max-w-md translate-x-[-50%] translate-y-[-50%] bg-brand-white border-8 border-brand-black p-6 sm:p-8 shadow-[12px_12px_0_0_#0038FF] outline-none max-h-[90vh] overflow-y-auto">
+            <Dialog.Title className="editorial-heading text-3xl mb-1 text-brand-blue">EDIT EVENT</Dialog.Title>
+            <Dialog.Description className="font-bold text-xs uppercase tracking-widest text-brand-black/50 mb-6">
+              Update the event details and attached note.
+            </Dialog.Description>
+            {editEvent && (
+              <form onSubmit={handleEditEventSubmit} className="space-y-4">
+                {editEventError && (
+                  <div className="bg-brand-red text-brand-white p-3 border-2 border-brand-black font-bold text-sm">{editEventError}</div>
+                )}
+                <div>
+                  <label className="block font-bold mb-1 uppercase tracking-widest text-xs opacity-70">Event Title</label>
+                  <input
+                    required
+                    maxLength={150}
+                    value={editEvent.title}
+                    onChange={(event) => setEditEvent({ ...editEvent, title: event.target.value })}
+                    className="w-full p-3 border-4 border-brand-black bg-brand-cream focus:outline-none focus:ring-4 focus:ring-brand-blue/20"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1 uppercase tracking-widest text-xs opacity-70">Note <span className="normal-case tracking-normal font-medium">(optional)</span></label>
+                  <textarea
+                    rows={3}
+                    maxLength={300}
+                    value={editEvent.notes}
+                    onChange={(event) => setEditEvent({ ...editEvent, notes: event.target.value })}
+                    placeholder="A short note shown below the event title"
+                    className="w-full resize-none p-3 border-4 border-brand-black bg-brand-cream focus:outline-none focus:ring-4 focus:ring-brand-blue/20"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1 uppercase tracking-widest text-xs opacity-70">Date</label>
+                  <input
+                    required
+                    type="date"
+                    value={editEvent.date}
+                    onChange={(event) => setEditEvent({ ...editEvent, date: event.target.value })}
+                    className="w-full p-3 border-4 border-brand-black bg-brand-cream focus:outline-none focus:ring-4 focus:ring-brand-blue/20"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold mb-1 uppercase tracking-widest text-xs opacity-70">Start Time</label>
+                    <input
+                      required
+                      type="time"
+                      value={editEvent.start_time}
+                      onChange={(event) => setEditEvent({ ...editEvent, start_time: event.target.value })}
+                      className="w-full p-3 border-4 border-brand-black bg-brand-cream focus:outline-none focus:ring-4 focus:ring-brand-blue/20"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold mb-1 uppercase tracking-widest text-xs opacity-70">End Time</label>
+                    <input
+                      required
+                      type="time"
+                      value={editEvent.end_time}
+                      onChange={(event) => setEditEvent({ ...editEvent, end_time: event.target.value })}
+                      className="w-full p-3 border-4 border-brand-black bg-brand-cream focus:outline-none focus:ring-4 focus:ring-brand-blue/20"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-3 pt-4">
+                  <Dialog.Close asChild>
+                    <Button type="button" variant="outline" disabled={loading}>CANCEL</Button>
+                  </Dialog.Close>
+                  <Button type="submit" disabled={loading} className="bg-brand-blue text-brand-white">
+                    {loading ? 'SAVING...' : 'SAVE CHANGES'}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
       {/* DELETE EVENT MODAL */}
       <Dialog.Root open={deleteEventModal.open} onOpenChange={(open) => !open && setDeleteEventModal({ open: false, serviceId: '', eventTitle: '', eventDate: '' })}>
         <Dialog.Portal>
@@ -1087,7 +1350,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
           <Dialog.Content className="fixed left-[50%] top-[50%] z-[80] w-[95vw] max-w-md translate-x-[-50%] translate-y-[-50%] bg-brand-cream border-8 border-brand-black p-8 shadow-[12px_12px_0_0_#FFA6C9] flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] outline-none">
             <Dialog.Title className="editorial-heading text-3xl mb-4 text-brand-red">DELETE EVENT</Dialog.Title>
             <Dialog.Description className="text-base font-bold mb-8">
-              Are you sure you want to delete <span className="text-brand-red font-black">"{deleteEventModal.eventTitle}"</span> ({deleteEventModal.eventDate})? This will permanently remove the event and all assigned roles. This action cannot be undone.
+              Are you sure you want to delete <span className="text-brand-red font-black">&quot;{deleteEventModal.eventTitle}&quot;</span> ({deleteEventModal.eventDate})? This will permanently remove the event and all assigned roles. This action cannot be undone.
             </Dialog.Description>
             <div className="flex justify-end gap-4">
               <Dialog.Close asChild>

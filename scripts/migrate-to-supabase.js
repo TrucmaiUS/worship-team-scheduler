@@ -42,7 +42,7 @@ async function run() {
         date TEXT NOT NULL,
         start_time TEXT NOT NULL,
         end_time TEXT NOT NULL,
-        location TEXT NOT NULL,
+        location TEXT,
         notes TEXT,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
@@ -51,9 +51,12 @@ async function run() {
       CREATE TABLE registrations (
         id TEXT PRIMARY KEY,
         service_id TEXT NOT NULL REFERENCES services(id) ON DELETE CASCADE,
-        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+        guest_name TEXT,
         team TEXT NOT NULL,
+        role_detail VARCHAR(100),
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        CHECK ((user_id IS NOT NULL AND guest_name IS NULL) OR (user_id IS NULL AND guest_name IS NOT NULL)),
         UNIQUE(service_id, user_id)
       );
 

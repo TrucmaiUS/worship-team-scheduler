@@ -59,9 +59,11 @@ export default async function SchedulePage({
     if (uniqueServiceIds.length > 0) {
       const idsString = uniqueServiceIds.map((_, i) => `$${i + 1}`).join(',');
       const { rows: registrations } = await db.query(`
-        SELECT r.service_id, r.team, r.role_detail, r.user_id, u.full_name as user_name
+        SELECT r.service_id, r.team, r.role_detail, r.user_id,
+               COALESCE(u.full_name, r.guest_name) as user_name,
+               (r.user_id IS NULL) as is_guest
         FROM registrations r
-        JOIN users u ON r.user_id = u.id
+        LEFT JOIN users u ON r.user_id = u.id
         WHERE r.service_id IN (${idsString})
       `, uniqueServiceIds);
 

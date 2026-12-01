@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "migrate:admin-features": "node scripts/migrate-admin-features.js"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",
