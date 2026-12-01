@@ -357,9 +357,19 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                     const dateObj = new Date(s.date.includes('T') ? s.date : `${s.date}T00:00:00`);
                     const dateStr = `${dateObj.getDate()}/${dateObj.getMonth() + 1}/${dateObj.getFullYear()}`;
                     
-                    const singers = regs.filter((r: any) => r.team === 'SINGER').map((r: any) => r.role_detail ? `${r.user_name} (${r.role_detail})` : r.user_name).join(', ');
-                    const musicians = regs.filter((r: any) => r.team === 'MUSICIAN').map((r: any) => r.role_detail ? `${r.user_name} (${r.role_detail})` : r.user_name).join(', ');
-                    const sounds = regs.filter((r: any) => r.team === 'SOUND').map((r: any) => r.role_detail ? `${r.user_name} (${r.role_detail})` : r.user_name).join(', ');
+                    const singers = regs.filter((r: any) => r.team === 'SINGER');
+                    const musicians = regs.filter((r: any) => r.team === 'MUSICIAN');
+                    const sounds = regs.filter((r: any) => r.team === 'SOUND');
+
+                    const renderRegistrationLines = (members: any[]) => members.length > 0 ? (
+                      <div className="space-y-1">
+                        {members.map((member: any, index: number) => (
+                          <div key={`${member.user_id || member.user_name}-${member.role_detail || ''}-${index}`} className="leading-snug">
+                            {member.user_name}{member.role_detail ? ` (${member.role_detail})` : ''}
+                          </div>
+                        ))}
+                      </div>
+                    ) : <span className="opacity-40 italic">None</span>;
 
                     const isUserServing = regs.some((r: any) => r.user_id === userId);
 
@@ -376,13 +386,13 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                           {dateStr}
                         </td>
                         <td className="p-2.5 border-r border-brand-black text-sm">
-                          {singers || <span className="opacity-40 italic">None</span>}
+                          {renderRegistrationLines(singers)}
                         </td>
                         <td className="p-2.5 border-r border-brand-black text-sm">
-                          {musicians || <span className="opacity-40 italic">None</span>}
+                          {renderRegistrationLines(musicians)}
                         </td>
                         <td className="p-2.5 text-sm">
-                          {sounds || <span className="opacity-40 italic">None</span>}
+                          {renderRegistrationLines(sounds)}
                         </td>
                       </tr>
                     );

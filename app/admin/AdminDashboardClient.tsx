@@ -720,9 +720,15 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                     filteredGridData.map((s: any) => {
                       const dateObj = new Date(s.date + 'T00:00:00');
                       const dateStr = `${dateObj.getDate()}/${dateObj.getMonth() + 1}/${dateObj.getFullYear()}`;
-                      const singers = s.singer.map((u: any) => u.role_detail ? `${u.full_name} (${u.role_detail})` : u.full_name).join(', ');
-                      const musicians = s.musician.map((u: any) => u.role_detail ? `${u.full_name} (${u.role_detail})` : u.full_name).join(', ');
-                      const sounds = s.sound.map((u: any) => u.role_detail ? `${u.full_name} (${u.role_detail})` : u.full_name).join(', ');
+                      const renderMembers = (members: any[]) => members.length > 0 ? (
+                        <div className="space-y-1">
+                          {members.map((member: any) => (
+                            <div key={member.id} className="leading-snug">
+                              {member.full_name}{member.role_detail ? ` (${member.role_detail})` : ''}
+                            </div>
+                          ))}
+                        </div>
+                      ) : <span className="opacity-40 italic">None</span>;
                       
                       return (
                         <tr 
@@ -741,9 +747,9 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                             </div>
                           </td>
                           <td className="p-2 border-r border-brand-black text-center whitespace-nowrap cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{dateStr}</td>
-                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{singers || <span className="opacity-40 italic">None</span>}</td>
-                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{musicians || <span className="opacity-40 italic">None</span>}</td>
-                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{sounds || <span className="opacity-40 italic">None</span>}</td>
+                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(s.singer)}</td>
+                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(s.musician)}</td>
+                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(s.sound)}</td>
                           <td className="p-2 text-center">
                             <button
                               onClick={(e) => {
