@@ -9,6 +9,7 @@ import { getDay, getDaysInMonth, startOfMonth, format, isSameDay } from 'date-fn
 import { toast } from 'sonner';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronDown, Check } from 'lucide-react';
+import { sortMusicianAssignments, sortVocalAssignments } from '@/lib/rosterOrder';
 
 export default function ClientSchedule({ upcomingServices, monthlyServices, registrationsMap, userId, userName, avatarUrl, offset, currentMonthDate }: any) {
   const router = useRouter();
@@ -357,8 +358,8 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                     const dateObj = new Date(s.date.includes('T') ? s.date : `${s.date}T00:00:00`);
                     const dateStr = `${dateObj.getDate()}/${dateObj.getMonth() + 1}/${dateObj.getFullYear()}`;
                     
-                    const singers = regs.filter((r: any) => r.team === 'SINGER');
-                    const musicians = regs.filter((r: any) => r.team === 'MUSICIAN');
+                    const singers = sortVocalAssignments(regs.filter((r: any) => r.team === 'SINGER'));
+                    const musicians = sortMusicianAssignments(regs.filter((r: any) => r.team === 'MUSICIAN'));
                     const sounds = regs.filter((r: any) => r.team === 'SOUND');
 
                     const renderRegistrationLines = (members: any[]) => members.length > 0 ? (
@@ -472,7 +473,7 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                       <p className="text-xs font-bold uppercase tracking-wider text-brand-black/70 px-1">
                         Select your vocal role:
                       </p>
-                      {['Vocal 1', 'Vocal 2', 'Vocal 3'].map((role) => {
+                      {['Vocal 1', 'Vocal 2', 'Vocal 3', 'Vocal 4'].map((role) => {
                         const user = getExistingAssignee('SINGER', role);
                         const isCurrent = modalState.currentTeam === 'SINGER' && modalState.currentRoleDetail === role;
                         return (

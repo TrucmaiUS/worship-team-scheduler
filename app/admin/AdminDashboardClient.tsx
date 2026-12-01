@@ -14,6 +14,7 @@ import {
 import * as Dialog from '@radix-ui/react-dialog';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import { sortMusicianAssignments, sortVocalAssignments } from '@/lib/rosterOrder';
 
 const ROSTER_GROUPS = [
   {
@@ -23,6 +24,7 @@ const ROSTER_GROUPS = [
       { key: 'vocal_1', label: 'Vocal 1', team: 'SINGER', roleDetail: 'Vocal 1' },
       { key: 'vocal_2', label: 'Vocal 2', team: 'SINGER', roleDetail: 'Vocal 2' },
       { key: 'vocal_3', label: 'Vocal 3', team: 'SINGER', roleDetail: 'Vocal 3' },
+      { key: 'vocal_4', label: 'Vocal 4', team: 'SINGER', roleDetail: 'Vocal 4' },
     ]
   },
   {
@@ -747,8 +749,8 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                             </div>
                           </td>
                           <td className="p-2 border-r border-brand-black text-center whitespace-nowrap cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{dateStr}</td>
-                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(s.singer)}</td>
-                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(s.musician)}</td>
+                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(sortVocalAssignments(s.singer))}</td>
+                          <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(sortMusicianAssignments(s.musician))}</td>
                           <td className="p-2 border-r border-brand-black cursor-pointer" onClick={() => setManageServiceId(s.id)} title="Click to edit">{renderMembers(s.sound)}</td>
                           <td className="p-2 text-center">
                             <button
@@ -912,6 +914,9 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                           <option value="Vocal 3" disabled={takenSingerRoles.includes('vocal 3')}>
                             Vocal 3 {takenSingerRoles.includes('vocal 3') ? '(Taken)' : ''}
                           </option>
+                          <option value="Vocal 4" disabled={takenSingerRoles.includes('vocal 4')}>
+                            Vocal 4 {takenSingerRoles.includes('vocal 4') ? '(Taken)' : ''}
+                          </option>
                         </select>
                       )}
                       {modalState.team === 'MUSICIAN' && (
@@ -977,7 +982,7 @@ export default function AdminDashboardClient({ gridData, allUsers }: any) {
                   >
                     <option value="">Select role</option>
                     {(modalState.team === 'SINGER'
-                      ? ['Vocal 1', 'Vocal 2', 'Vocal 3']
+                      ? ['Vocal 1', 'Vocal 2', 'Vocal 3', 'Vocal 4']
                       : ['E-Guitar', 'Acoustic Guitar', 'Bass', 'Drum', 'Piano']
                     ).map((role) => {
                       const isTaken = modalState.team === 'SINGER'
