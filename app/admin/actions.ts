@@ -230,6 +230,29 @@ export async function adminFreezeMonthSnapshot(monthKey: string) {
   }
 }
 
+export async function adminUndoFreezeMonthSnapshot(monthKey: string) {
+  const session = await getSession();
+  if (!session || session.role !== 'ADMIN') return { error: 'Unauthorized' };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey)) {
+    return { error: 'Invalid month' };
+  }
+
+  try {
+    const result = await db.query(
+      'DELETE FROM schedule_snapshots WHERE month_key = $1',
+      [monthKey]
+    );
+    if (result.rowCount === 0) {
+      return { error: 'There is no frozen snapshot for this month.' };
+    }
+
+    revalidatePath('/admin');
+    return { success: true };
+  } catch (err: any) {
+    return { error: err.message || 'Failed to undo freeze' };
+  }
+}
+
 export async function adminDeleteUser(userId: string) {
   const session = await getSession();
   if (!session || session.role !== 'ADMIN') return { error: 'Unauthorized' };

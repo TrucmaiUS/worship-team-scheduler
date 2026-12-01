@@ -10,6 +10,7 @@ import {
   adminDeleteUser,
   adminFreezeMonthSnapshot,
   adminRemoveAssignment,
+  adminUndoFreezeMonthSnapshot,
   adminUpdateService,
 } from './actions';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -78,6 +79,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
   const [editEvent, setEditEvent] = useState<any | null>(null);
   const [editEventError, setEditEventError] = useState('');
   const [freezeMonthModalOpen, setFreezeMonthModalOpen] = useState(false);
+  const [undoFreezeModalOpen, setUndoFreezeModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Table View Manage Service Modal State
@@ -238,6 +240,19 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
     }
     toast.success("Members' votes frozen. Continue editing FINAL below.");
     setFreezeMonthModalOpen(false);
+  };
+
+  const confirmUndoFreezeMonth = async () => {
+    setLoading(true);
+    const result = await adminUndoFreezeMonthSnapshot(selectedMonth);
+    setLoading(false);
+    if (result?.error) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Members' votes are no longer frozen. You can freeze them again when ready.");
+    setUndoFreezeModalOpen(false);
+    router.refresh();
   };
 
   const confirmDeleteUser = async () => {
@@ -819,7 +834,16 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
                     </p>
                   </div>
                 </div>
-                <span className="self-start sm:self-auto bg-brand-black text-brand-white border-2 border-brand-black px-3 py-1 text-[10px] font-black tracking-widest">FROZEN</span>
+                <div className="self-start sm:self-auto flex flex-wrap items-center gap-2">
+                  <span className="bg-brand-black text-brand-white border-2 border-brand-black px-3 py-1 text-[10px] font-black tracking-widest">FROZEN</span>
+                  <button
+                    type="button"
+                    onClick={() => setUndoFreezeModalOpen(true)}
+                    className="bg-brand-white text-brand-red border-2 border-brand-black px-3 py-1 text-[10px] font-black tracking-widest hover:bg-brand-red hover:text-brand-white transition-colors"
+                  >
+                    UNDO FREEZE
+                  </button>
+                </div>
               </div>
               {renderScheduleTable(frozenGridData, false)}
             </section>
@@ -1355,6 +1379,32 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
               </Dialog.Close>
               <Button type="button" disabled={loading} onClick={confirmFreezeMonth} className="bg-brand-black text-brand-white shadow-[4px_4px_0_0_#FF2E93]">
                 {loading ? 'FREEZING...' : 'FREEZE'}
+              </Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* UNDO FREEZE CONFIRMATION */}
+      <Dialog.Root open={undoFreezeModalOpen} onOpenChange={(open) => !loading && setUndoFreezeModalOpen(open)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 bg-brand-black/60 backdrop-blur-sm z-[90] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <Dialog.Content className="fixed left-[50%] top-[50%] z-[90] w-[95vw] max-w-md translate-x-[-50%] translate-y-[-50%] bg-brand-cream border-8 border-brand-black p-7 shadow-[12px_12px_0_0_#FF2E2E] outline-none">
+            <div className="w-12 h-12 bg-brand-red text-brand-white border-4 border-brand-black flex items-center justify-center font-black text-2xl mb-4">!</div>
+            <Dialog.Title className="editorial-heading text-3xl mb-2">UNDO FREEZE?</Dialog.Title>
+            <Dialog.Description className="text-sm font-bold text-brand-black/70 mb-6 leading-relaxed">
+              This removes the frozen MEMBERS&apos; VOTES copy for{' '}
+              <span className="text-brand-red font-black">
+                {new Date(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              </span>.
+              {' '}FINAL will not change, and you can freeze the month again later.
+            </Dialog.Description>
+            <div className="flex justify-end gap-3">
+              <Dialog.Close asChild>
+                <Button type="button" variant="outline" disabled={loading}>CANCEL</Button>
+              </Dialog.Close>
+              <Button type="button" disabled={loading} onClick={confirmUndoFreezeMonth} className="bg-brand-red text-brand-white shadow-[4px_4px_0_0_#111111]">
+                {loading ? 'UNDOING...' : 'UNDO FREEZE'}
               </Button>
             </div>
           </Dialog.Content>
