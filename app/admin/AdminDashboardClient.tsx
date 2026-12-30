@@ -1,5 +1,7 @@
 'use client';
 
+import { eventStyle } from '@/lib/eventColors';
+import { EventColorPicker } from '@/components/admin/EventColorPicker';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Avatar } from '@/components/ui/Avatar';
@@ -205,6 +207,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
       start_time: service.start_time || '',
       end_time: service.end_time || '',
       notes: service.notes || '',
+      color: service.color,
     });
     setEditEventError('');
   };
@@ -220,6 +223,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
       startTime: editEvent.start_time,
       endTime: editEvent.end_time,
       notes: editEvent.notes,
+      color: new FormData(event.currentTarget).get('color') as string,
     });
     setLoading(false);
     if (result?.error) {
@@ -456,7 +460,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
                   key={service.id}
                   className={`border-b border-brand-black last:border-b-0 ${editable ? 'hover:bg-brand-pink/10 transition-colors group' : 'bg-brand-cream/20'}`}
                 >
-                  <td className={`p-2 border-r border-brand-black font-bold ${editableCellClass}`} onClick={openRoster} title={editable ? 'Click to edit' : undefined}>
+                  <td style={eventStyle(service.color)} className={`p-2 pl-3 border-r border-brand-black font-bold ${editableCellClass}`} onClick={openRoster} title={editable ? 'Click to edit' : undefined}>
                     <div className="flex items-start justify-between gap-2">
                       <span>
                         <span className="block">{service.title || ''}</span>
@@ -578,7 +582,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
                     <h3 className="font-bold uppercase tracking-widest text-brand-black/50 mb-4 pb-2 border-b border-brand-black/20 text-lg">{monthName}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                       {services.map((service: any) => (
-                        <div key={service.id} className="bg-brand-white border-2 border-brand-black p-4 relative flex flex-col justify-between shadow-[4px_4px_0_0_#FFA6C9] transition-transform hover:-translate-y-1">
+                        <div key={service.id} style={eventStyle(service.color)} className="bg-brand-white border-2 border-brand-black p-4 relative flex flex-col justify-between shadow-[4px_4px_0_0_#FFA6C9] transition-transform hover:-translate-y-1">
                           <div>
                             <div className="flex justify-between items-start gap-2 mb-1">
                               <h3 className="font-bold uppercase tracking-widest text-brand-pink text-xs">
@@ -750,7 +754,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
                       <div className="min-w-[800px]">
                         {week.services.map((service: any) => (
                           <div key={service.id} className="flex border-b-4 border-brand-black last:border-b-0 hover:bg-brand-cream/20 transition-colors">
-                            <div className="w-1/4 p-4 border-r-4 border-brand-black bg-brand-cream flex flex-col justify-between">
+                            <div style={eventStyle(service.color)} className="w-1/4 p-4 border-r-4 border-brand-black bg-brand-cream flex flex-col justify-between">
                               <div>
                                 <h3 className="font-bold text-brand-blue uppercase tracking-widest">{new Date(service.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</h3>
                                 <p className="font-black text-xl">{service.start_time}</p>
@@ -1423,7 +1427,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
           <Dialog.Content className="fixed left-[50%] top-[50%] z-[90] w-[95vw] max-w-md translate-x-[-50%] translate-y-[-50%] bg-brand-white border-8 border-brand-black p-6 sm:p-8 shadow-[12px_12px_0_0_#0038FF] outline-none max-h-[90vh] overflow-y-auto">
             <Dialog.Title className="editorial-heading text-3xl mb-1 text-brand-blue">EDIT EVENT</Dialog.Title>
             <Dialog.Description className="font-bold text-xs uppercase tracking-widest text-brand-black/50 mb-6">
-              Update the event details and attached note.
+              Update the event details, note and color.
             </Dialog.Description>
             {editEvent && (
               <form onSubmit={handleEditEventSubmit} className="space-y-4">
@@ -1483,6 +1487,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
                     />
                   </div>
                 </div>
+                <EventColorPicker initialColor={editEvent.color} />
                 <div className="flex justify-end gap-3 pt-4">
                   <Dialog.Close asChild>
                     <Button type="button" variant="outline" disabled={loading}>CANCEL</Button>

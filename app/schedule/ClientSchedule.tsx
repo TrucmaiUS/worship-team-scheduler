@@ -1,5 +1,6 @@
 'use client';
 
+import { eventStyle, isEventColor } from '@/lib/eventColors';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
@@ -127,7 +128,7 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
     const isCovered = sounds.length >= 1 && singers.length >= 1 && musicians.length >= 1;
 
     return (
-      <div key={service.id} className="bg-brand-cream border-2 border-brand-black/40 rounded-xl shadow-sm hover:shadow-md transition-shadow p-4 relative flex flex-col justify-between">
+      <div key={service.id} style={eventStyle(service.color)} className="bg-brand-cream border-2 border-brand-black/40 rounded-xl shadow-sm hover:shadow-md transition-shadow p-4 relative flex flex-col justify-between">
         {isCovered ? (
           <div className="absolute -top-3 -right-3 bg-brand-pink text-brand-white font-bold px-2 py-1 text-xs border-2 border-brand-black rounded-full rotate-3 z-10">
             FULFILLED
@@ -286,13 +287,17 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                       return (
                         <div key={s.id} 
                              title={hoverText}
-                             className={`text-[10px] md:text-xs font-bold leading-tight border border-brand-pink/30 rounded p-1 cursor-pointer hover:bg-brand-pink/10 transition-colors ${isUserServing ? 'bg-brand-blue text-brand-white border-brand-blue' : 'bg-white text-brand-black/70'}`}
+                             style={eventStyle(s.color)}
+                             className={`text-[10px] md:text-xs font-bold leading-tight border border-brand-pink/30 rounded p-1 cursor-pointer hover:brightness-95 transition-colors ${isEventColor(s.color) ? 'pl-2 text-brand-black' : isUserServing ? 'bg-brand-blue text-brand-white border-brand-blue' : 'bg-white text-brand-black/70'}`}
                              onClick={() => {
                                const rReg = isUserServing ? registrationsMap[s.id].find((r:any) => r.user_id === userId) : null;
                                handleOpenModal(s.id, rReg ? rReg.team : null, rReg ? rReg.role_detail : null);
                              }}
                         >
-                          <span className="block truncate">{s.start_time} {s.title}</span>
+                          <span className="block wrap-anywhere">
+                            {isUserServing && <span aria-label="Serving" className="mr-0.5">✓</span>}
+                            {s.start_time} {s.title}
+                          </span>
                           {s.notes && <span className="block truncate text-[9px] font-bold italic text-brand-red bg-brand-white/90 px-1 mt-0.5">{s.notes}</span>}
                         </div>
                       )
@@ -379,7 +384,7 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                         key={s.id} 
                         className={`border-b border-brand-black last:border-b-0 hover:bg-brand-black/5 ${isUserServing ? 'bg-brand-blue/5' : ''}`}
                       >
-                        <td className="p-2.5 border-r border-brand-black font-bold">
+                        <td style={eventStyle(s.color)} className="p-2.5 pl-3 border-r border-brand-black font-bold">
                           <span className="block">{s.title || ''}</span>
                           {s.notes && <span className="block text-[11px] font-bold italic text-brand-red mt-0.5">{s.notes}</span>}
                         </td>

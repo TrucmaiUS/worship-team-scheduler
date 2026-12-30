@@ -1,3 +1,4 @@
+import { eventStyle } from '@/lib/eventColors';
 import { getSession } from '@/lib/auth';
 import db from '@/lib/db';
 import { redirect } from 'next/navigation';
@@ -20,7 +21,7 @@ export default async function ProfilePage() {
     const { rows: userRows } = await db.query('SELECT * FROM users WHERE id = $1', [session.id]);
     user = userRows[0] as any;
     const resHistory = await db.query(`
-      SELECT r.team, s.title, s.date, s.start_time 
+      SELECT r.team, s.title, s.color, s.date, s.start_time
       FROM registrations r
       JOIN services s ON r.service_id = s.id
       WHERE r.user_id = $1
@@ -74,7 +75,7 @@ export default async function ProfilePage() {
             ) : (
               <div className="space-y-4">
                 {history.map((h: any, i: any) => (
-                  <div key={i} className="flex flex-col sm:flex-row sm:items-center justify-between border-b-2 border-brand-black pb-4 last:border-0">
+                  <div key={i} style={eventStyle(h.color)} className="flex flex-col sm:flex-row sm:items-center justify-between border-b-2 border-brand-black p-3 last:border-0">
                     <div>
                       <h3 className="font-bold text-lg">{h.title}</h3>
                       <p className="font-bold opacity-70">{new Date(h.date).toLocaleDateString('en-US', { dateStyle: 'medium' })} • {h.start_time}</p>

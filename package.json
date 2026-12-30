@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "migrate:event-colors": "node scripts/migrate-event-colors.js",
     "migrate:admin-features": "node scripts/migrate-admin-features.js",
     "migrate:monthly-snapshots": "node scripts/migrate-monthly-snapshots.js"
   },

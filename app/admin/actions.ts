@@ -1,5 +1,6 @@
 'use server';
 
+import { isEventColor } from '@/lib/eventColors';
 import db from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
@@ -123,10 +124,13 @@ export async function adminRemoveAssignment(registrationId: string) {
 
 export async function adminUpdateService(
   serviceId: string,
-  data: { title: string; date: string; startTime: string; endTime: string; notes?: string }
+  data: { title: string; date: string; startTime: string; endTime: string; notes?: string; color?: string }
 ) {
   const session = await getSession();
   if (!session || session.role !== 'ADMIN') return { error: 'Unauthorized' };
+
+  const color = data.color ?? '';
+  if (color !== '' && !isEventColor(color)) return { error: 'Invalid event color' };
 
   const title = data.title.trim();
   const notes = (data.notes || '').trim();
@@ -140,12 +144,13 @@ export async function adminUpdateService(
   try {
     const result = await db.query(
       `UPDATE services
-       SET title = $2, date = $3, start_time = $4, end_time = $5, notes = $6
+       SET title = $2, date = $3, start_time = $4, end_time = $5, notes = $6, color = CASE WHEN $7 THEN $8 ELSE color END
        WHERE id = $1`,
-      [serviceId, title, data.date, data.startTime, data.endTime, notes || null]
+      [serviceId, title, data.date, data.startTime, data.endTime, notes || null, data.color !== undefined, color || null]
     );
     if (result.rowCount === 0) return { error: 'Event not found' };
     revalidateSchedules();
+    revalidatePath('/profile');
     return { success: true };
   } catch (err: any) {
     return { error: err.message || 'Failed to update event' };
@@ -173,7 +178,7 @@ export async function adminFreezeMonthSnapshot(monthKey: string) {
     }
 
     const { rows: services } = await client.query(
-      `SELECT id, title, date, start_time, end_time, notes
+      `SELECT id, title, date, start_time, end_time, notes, color
        FROM services
        WHERE date LIKE $1
        ORDER BY date ASC, start_time ASC`,

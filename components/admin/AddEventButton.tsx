@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { EventColorPicker } from './EventColorPicker';
 import { addService } from '@/app/actions/admin';
 
 export function AddEventButton() {
@@ -36,7 +37,7 @@ export function AddEventButton() {
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="bg-brand-white border-8 border-brand-black p-8 max-w-md w-full shadow-[12px_12px_0_0_#FFA6C9] transform rotate-1">
+          <div className="bg-brand-white border-8 border-brand-black max-h-[90dvh] overflow-y-auto p-5 sm:p-8 max-w-md w-full shadow-[12px_12px_0_0_#FFA6C9] transform rotate-1">
             <h2 className="editorial-heading text-2xl mb-6 text-brand-pink">ADD NEW EVENT</h2>
             
             {error && <div className="bg-brand-red text-brand-white p-3 mb-4 border-2 border-brand-black font-bold">{error}</div>}
@@ -96,6 +97,7 @@ export function AddEventButton() {
                 />
               </div>
 
+              <EventColorPicker />
               <div className="flex justify-end gap-4 mt-8">
                 <Button 
                   type="button" 
