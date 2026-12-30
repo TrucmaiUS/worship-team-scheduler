@@ -369,11 +369,18 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
 
                     const renderRegistrationLines = (members: any[]) => members.length > 0 ? (
                       <div className="space-y-1">
-                        {members.map((member: any, index: number) => (
-                          <div key={`${member.user_id || member.user_name}-${member.role_detail || ''}-${index}`} className="leading-snug">
-                            {member.user_name}{member.role_detail ? ` (${member.role_detail})` : ''}
-                          </div>
-                        ))}
+                        {members.map((member: any, index: number) => {
+                          const isMe = member.user_id === userId;
+                          return (
+                            <div
+                              key={`${member.user_id || member.user_name}-${member.role_detail || ''}-${index}`}
+                              className={`leading-snug ${isMe ? 'font-bold text-brand-blue' : ''}`}
+                            >
+                              {isMe && <span aria-label="Serving" className="mr-1">✓</span>}
+                              {member.user_name}{member.role_detail ? ` (${member.role_detail})` : ''}
+                            </div>
+                          );
+                        })}
                       </div>
                     ) : <span className="opacity-40 italic">None</span>;
 
@@ -383,11 +390,10 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                       <tr 
                         key={s.id}
                         style={eventStyle(s.color)}
-                        className={`border-b border-brand-black last:border-b-0 [&:hover>td]:bg-brand-black/5 ${isUserServing ? 'bg-brand-blue/5' : ''}`}
+                        className={`border-b border-brand-black last:border-b-0 [&:hover>td]:bg-brand-black/5 ${isUserServing && !isEventColor(s.color) ? 'bg-brand-blue/5' : ''}`}
                       >
                         <td className="p-2.5 pl-3 border-r border-brand-black font-bold">
                           <span className="block">
-                            {isUserServing && isEventColor(s.color) && <span aria-label="Serving" className="mr-1">✓</span>}
                             {s.title || ''}
                           </span>
                           {s.notes && <span className="block text-[11px] font-bold italic text-brand-red mt-0.5">{s.notes}</span>}
