@@ -1,3 +1,4 @@
+import { getDisplayName } from '@/lib/displayName';
 import { getSession } from '@/lib/auth';
 import db from '@/lib/db';
 import { redirect } from 'next/navigation';
@@ -31,6 +32,7 @@ export default async function SchedulePage({
   const startStr = format(currentMonthStart, 'yyyy-MM-dd');
   const monthEndStr = format(currentMonthEnd, 'yyyy-MM-dd');
 
+  const displayName = getDisplayName(session.id as string, session.name as string);
   let upcomingServices = [];
   let monthlyServices = [];
   const registrationsMap: Record<string, any[]> = {};
@@ -83,7 +85,7 @@ export default async function SchedulePage({
           monthlyServices={monthlyServices} 
           registrationsMap={registrationsMap} 
           userId={session.id as string} 
-          userName={(session as any).name || ''}
+          userName={await displayName}
           avatarUrl={(session as any).avatarUrl || null}
           offset={offset}
           currentMonthDate={currentMonthStart.toISOString()}

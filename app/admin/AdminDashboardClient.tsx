@@ -4,12 +4,14 @@ import { eventStyle } from '@/lib/eventColors';
 import { EventColorPicker } from '@/components/admin/EventColorPicker';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { ProfileNameForm } from '@/components/ui/ProfileNameForm';
 import { Avatar } from '@/components/ui/Avatar';
 import {
   adminAssignGuestMember,
   adminAssignMember,
   adminDeleteService,
   adminDeleteUser,
+  adminRenameMember,
   adminFreezeMonthSnapshot,
   adminRemoveAssignment,
   adminUndoFreezeMonthSnapshot,
@@ -924,14 +926,21 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
                     </td>
                     <td className="p-3 sm:p-4">
                       {u.role !== 'ADMIN' && (
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="text-xs h-7 border-2 border-brand-red text-brand-red hover:bg-brand-red hover:text-brand-white"
-                          onClick={() => setDeleteUserModal({ open: true, userId: u.id, userName: u.full_name })}
-                        >
-                          DELETE
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <ProfileNameForm
+                            initialName={u.full_name}
+                            memberEmail={u.email}
+                            updateAction={adminRenameMember.bind(null, u.id)}
+                          />
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-xs h-7 border-2 border-brand-red text-brand-red hover:bg-brand-red hover:text-brand-white"
+                            onClick={() => setDeleteUserModal({ open: true, userId: u.id, userName: u.full_name })}
+                          >
+                            DELETE
+                          </Button>
+                        </div>
                       )}
                     </td>
                   </tr>

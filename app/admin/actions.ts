@@ -258,6 +258,28 @@ export async function adminUndoFreezeMonthSnapshot(monthKey: string) {
   }
 }
 
+export async function adminRenameMember(userId: string, newName: string) {
+  const session = await getSession();
+  if (!session || session.role !== 'ADMIN') return { error: 'Unauthorized' };
+
+  if (typeof userId !== 'string' || !userId) return { error: 'Member not found.' };
+  const name = typeof newName === 'string' ? newName.trim() : '';
+  if (name.length < 2) return { error: 'Name must be at least 2 characters.' };
+
+  try {
+    const result = await db.query(
+      "UPDATE users SET full_name = $1 WHERE id = $2 AND role <> 'ADMIN'",
+      [name, userId]
+    );
+    if (result.rowCount === 0) return { error: 'Member not found. Refresh the list and try again.' };
+  } catch {
+    return { error: 'Could not update the name. Please try again.' };
+  }
+
+  revalidatePath('/', 'layout');
+  return { success: true };
+}
+
 export async function adminDeleteUser(userId: string) {
   const session = await getSession();
   if (!session || session.role !== 'ADMIN') return { error: 'Unauthorized' };

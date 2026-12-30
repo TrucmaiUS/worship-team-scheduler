@@ -17,7 +17,7 @@ export function Avatar({ name, imgUrl, className = "" }: { name?: string, imgUrl
 
   const getBgColor = (name: string) => {
     if (!name) return "bg-brand-black";
-    const colors = ["bg-brand-pink", "bg-brand-blue", "bg-brand-red", "bg-brand-yellow"];
+    const colors = ["bg-brand-pink", "bg-brand-blue", "bg-brand-red", "bg-brand-black"];
     let hash = 0;
     for (let i = 0; i < name.length; i++) {
       hash = name.charCodeAt(i) + ((hash << 5) - hash);

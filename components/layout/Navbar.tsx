@@ -1,3 +1,4 @@
+import { getDisplayName } from '@/lib/displayName';
 import { Button } from "../ui/Button";
 import { getSession } from "@/lib/auth";
 import { cookies } from "next/headers";
@@ -16,7 +17,9 @@ export async function Navbar() {
     redirect("/");
   }
 
-  const userName = (session as any)?.name;
+  const userName = session
+    ? await getDisplayName(session.id as string, session.name as string)
+    : undefined;
   const avatarUrl = (session as any)?.avatarUrl;
 
   return (
