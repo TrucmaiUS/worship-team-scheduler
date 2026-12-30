@@ -33,13 +33,14 @@ export default async function SchedulePage({
   const monthEndStr = format(currentMonthEnd, 'yyyy-MM-dd');
 
   const displayName = getDisplayName(session.id as string, session.name as string);
+  let frozenMonths: string[] = [];
   let upcomingServices = [];
   let monthlyServices = [];
   const registrationsMap: Record<string, any[]> = {};
 
   try {
     // RUN QUERIES IN PARALLEL (Promise.all) TO REDUCE WATERFALL DELAY
-    const [resUpcoming, resMonthly] = await Promise.all([
+    const [resUpcoming, resMonthly, resFrozen] = await Promise.all([
       db.query(`
         SELECT * FROM services 
         WHERE date >= $1 AND date <= $2
@@ -49,9 +50,14 @@ export default async function SchedulePage({
         SELECT * FROM services 
         WHERE date >= $1 AND date <= $2
         ORDER BY date ASC, start_time ASC
-      `, [startStr, monthEndStr])
+      `, [startStr, monthEndStr]),
+      db.query(
+        'SELECT month_key FROM schedule_snapshots WHERE month_key = $1 OR month_key BETWEEN $2 AND $3',
+        [startStr.slice(0, 7), todayStr.slice(0, 7), upcomingEndStr.slice(0, 7)]
+      )
     ]);
 
+    frozenMonths = resFrozen.rows.map(row => row.month_key);
     upcomingServices = resUpcoming.rows;
     monthlyServices = resMonthly.rows;
 
@@ -81,6 +87,7 @@ export default async function SchedulePage({
     <div className="min-h-screen flex flex-col bg-brand-cream">
       <main className="flex-1 container mx-auto px-4 py-8 pb-32">
         <ClientSchedule 
+          frozenMonths={frozenMonths}
           upcomingServices={upcomingServices}
           monthlyServices={monthlyServices} 
           registrationsMap={registrationsMap} 
@@ -88,7 +95,7 @@ export default async function SchedulePage({
           userName={await displayName}
           avatarUrl={(session as any).avatarUrl || null}
           offset={offset}
-          currentMonthDate={currentMonthStart.toISOString()}
+          currentMonthDate={startStr + 'T00:00:00'}
         />
       </main>
     </div>

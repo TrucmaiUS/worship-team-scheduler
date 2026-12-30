@@ -256,7 +256,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
       toast.error(result.error);
       return;
     }
-    toast.success("Members' votes are no longer frozen. You can freeze them again when ready.");
+    toast.success("Voting is open again for this month.");
     setUndoFreezeModalOpen(false);
     router.refresh();
   };
@@ -862,7 +862,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
                   <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-black/50">Before editing</p>
                   <h3 className="editorial-heading text-xl">FREEZE MEMBERS&apos; VOTES</h3>
                   <p className="text-sm font-bold text-brand-black/60 max-w-2xl mt-1">
-                    Save an immutable copy of everyone&apos;s choices before you start adjusting the official schedule.
+                    Save members&apos; votes and close sign-ups, role changes and cancellations for this month.
                   </p>
                 </div>
               </div>
@@ -888,7 +888,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
             {renderScheduleTable(filteredGridData, true)}
           </section>
 
-          <div className="text-center opacity-60 font-bold text-sm">MEMBERS&apos; VOTES stay frozen. FINAL saves every change automatically.</div>
+          <div className="text-center opacity-60 font-bold text-sm">Voting is closed for this month. Admins can still edit FINAL.</div>
         </div>
       )}
 
@@ -1378,11 +1378,11 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
             <div className="w-12 h-12 bg-brand-yellow border-4 border-brand-black flex items-center justify-center font-black text-2xl mb-4">!</div>
             <Dialog.Title className="editorial-heading text-3xl mb-2">FREEZE MEMBERS&apos; VOTES?</Dialog.Title>
             <Dialog.Description className="text-sm font-bold text-brand-black/70 mb-6 leading-relaxed">
-              This will permanently save the current Table View for{' '}
+              This will save the current votes for{' '}
               <span className="text-brand-pink font-black">
                 {new Date(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
               </span>.
-              You can continue editing the official schedule, but this frozen vote snapshot cannot be replaced.
+              Members won&apos;t be able to sign up, change roles or cancel for this month. Admins can still edit FINAL.
             </Dialog.Description>
             <div className="bg-brand-white border-2 border-brand-black p-3 mb-6 text-xs font-bold">
               {filteredGridData.length} event{filteredGridData.length === 1 ? '' : 's'} and their current assignments will be captured.
@@ -1411,7 +1411,7 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
               <span className="text-brand-red font-black">
                 {new Date(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
               </span>.
-              {' '}FINAL will not change, and you can freeze the month again later.
+              {' '}Members can sign up, change roles and cancel again. FINAL will keep its current assignments.
             </Dialog.Description>
             <div className="flex justify-end gap-3">
               <Dialog.Close asChild>

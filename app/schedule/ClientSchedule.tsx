@@ -9,10 +9,22 @@ import { joinService, changeRole, cancelRegistration } from '@/app/actions/sched
 import { getDay, getDaysInMonth, startOfMonth, format, isSameDay } from 'date-fns';
 import { toast } from 'sonner';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check, LockKeyhole } from 'lucide-react';
 import { sortMusicianAssignments, sortVocalAssignments } from '@/lib/rosterOrder';
 
-export default function ClientSchedule({ upcomingServices, monthlyServices, registrationsMap, userId, userName, avatarUrl, offset, currentMonthDate }: any) {
+function FrozenNotice({ month }: { month: string }) {
+  return (
+    <div role="status" className="flex items-start gap-3 mb-4 border-l-4 border-brand-blue bg-brand-blue/5 px-4 py-3 text-brand-black">
+      <LockKeyhole className="mt-0.5 size-5 shrink-0 text-brand-blue" aria-hidden="true" />
+      <div>
+        <p className="font-bold">{month} schedule frozen by admin</p>
+        <p className="text-sm">Voting is closed. You can view the schedule, but you can’t sign up, change roles or cancel registrations.</p>
+      </div>
+    </div>
+  );
+}
+
+export default function ClientSchedule({ frozenMonths, upcomingServices, monthlyServices, registrationsMap, userId, userName, avatarUrl, offset, currentMonthDate }: any) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [expandedTeam, setExpandedTeam] = useState<'SINGER' | 'MUSICIAN' | null>(null);
@@ -25,6 +37,8 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
 
   const monthDate = new Date(currentMonthDate);
   const monthName = format(monthDate, 'MMMM yyyy');
+  const monthFrozen = frozenMonths.includes(currentMonthDate.slice(0, 7));
+  const monthNotice = monthFrozen && <FrozenNotice month={monthName} />;
   const daysInMonth = getDaysInMonth(monthDate);
   const firstDayOfMonth = getDay(startOfMonth(monthDate)); // 0 = Sunday
 
@@ -75,21 +89,15 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
 
     setLoading(true);
     try {
-      if (modalState.currentTeam) {
-        const res = await changeRole(modalState.serviceId, team, roleDetail);
-        if (res?.error) {
-          toast.warning(res.error);
-          return;
-        }
-        toast.success('Role changed successfully!');
-      } else {
-        const res = await joinService(modalState.serviceId, team, roleDetail);
-        if (res?.error) {
-          toast.warning(res.error);
-          return;
-        }
-        toast.success('Successfully registered to serve!');
+      const result = modalState.currentTeam
+        ? await changeRole(modalState.serviceId, team, roleDetail)
+        : await joinService(modalState.serviceId, team, roleDetail);
+      if (result.error) {
+        if (result.frozen) closeModal();
+        toast.warning(result.error);
+        return;
       }
+      toast.success(modalState.currentTeam ? 'Role changed successfully!' : 'Successfully registered to serve!');
       closeModal();
     } catch (e: any) {
       toast.error('Failed to register: ' + e.message);
@@ -106,7 +114,12 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
   const confirmCancel = async () => {
     setLoading(true);
     try {
-      await cancelRegistration(modalState.serviceId);
+      const result = await cancelRegistration(modalState.serviceId);
+      if (result.error) {
+        closeModal();
+        toast.warning(result.error);
+        return;
+      }
       toast.success('Registration cancelled successfully!');
       closeModal();
     } catch (e: any) {
@@ -125,11 +138,16 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
     const singers = regs.filter((r: any) => r.team === 'SINGER');
     const musicians = regs.filter((r: any) => r.team === 'MUSICIAN');
 
+    const frozen = frozenMonths.includes(service.date.slice(0, 7));
     const isCovered = sounds.length >= 1 && singers.length >= 1 && musicians.length >= 1;
 
     return (
       <div key={service.id} style={eventStyle(service.color)} className="bg-brand-cream border-2 border-brand-black/40 rounded-xl shadow-sm hover:shadow-md transition-shadow p-4 relative flex flex-col justify-between">
-        {isCovered ? (
+        {frozen ? (
+          <div className="absolute -top-3 -right-3 bg-brand-black text-white font-bold px-2 py-1 text-xs border-2 border-brand-black rounded-full flex items-center gap-1">
+            <LockKeyhole className="size-3" aria-hidden="true" /> FROZEN
+          </div>
+        ) : isCovered ? (
           <div className="absolute -top-3 -right-3 bg-brand-pink text-brand-white font-bold px-2 py-1 text-xs border-2 border-brand-black rounded-full rotate-3 z-10">
             FULFILLED
           </div>
@@ -165,7 +183,11 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
               {musicians.length > 0 ? musicians.map((s:any) => s.role_detail ? `${s.user_name} (${s.role_detail})` : s.user_name).join(', ') : <span className="opacity-50 italic">None</span>}
             </p>
           </div>
-          {userReg ? (
+          {frozen ? (
+            <p className="mt-2 text-sm font-bold">
+              {userReg ? `Serving: ${userReg.role_detail || userReg.team}` : 'Voting closed'}
+            </p>
+          ) : userReg ? (
             <div className="flex items-center gap-2 mt-2">
               <span className="font-bold bg-brand-blue text-brand-white px-3 py-1 text-sm border-2 border-brand-black rounded-md flex-1 text-center truncate">
                 {userReg.team}
@@ -222,6 +244,7 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
             ).map(([label, services]: any) => (
               <div key={label}>
                 <h3 className="font-bold uppercase tracking-widest text-brand-black/50 mb-4 pb-2 border-b border-brand-black/20 text-lg">{label}</h3>
+                {frozenMonths.includes(services[0].date.slice(0, 7)) && <FrozenNotice month={label} />}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {services.map((service: any) => renderServiceCard(service))}
                 </div>
@@ -253,6 +276,7 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
           </div>
         </div>
 
+        {monthNotice}
         <div className="bg-brand-cream border-2 border-brand-pink rounded-xl p-2 md:p-6 shadow-sm">
           {/* Calendar Header */}
           <div className="grid grid-cols-7 gap-1 text-center font-bold uppercase tracking-widest text-xs md:text-sm mb-2 border-b-2 border-brand-pink/20 pb-2 text-brand-black/60">
@@ -286,10 +310,10 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
 
                       return (
                         <div key={s.id} 
-                             title={hoverText}
+                             title={monthFrozen ? `Voting closed.\n${hoverText}` : hoverText}
                              style={eventStyle(s.color)}
-                             className={`text-[10px] md:text-xs font-bold leading-tight border border-brand-pink/30 rounded p-1 cursor-pointer hover:brightness-95 transition-colors ${isEventColor(s.color) ? 'pl-2 text-brand-black' : isUserServing ? 'bg-brand-blue text-brand-white border-brand-blue' : 'bg-white text-brand-black/70'}`}
-                             onClick={() => {
+                             className={`text-[10px] md:text-xs font-bold leading-tight border border-brand-pink/30 rounded p-1 ${monthFrozen ? '' : 'cursor-pointer hover:brightness-95 transition-colors'} ${isEventColor(s.color) ? 'pl-2 text-brand-black' : isUserServing ? 'bg-brand-blue text-brand-white border-brand-blue' : 'bg-white text-brand-black/70'}`}
+                             onClick={monthFrozen ? undefined : () => {
                                const rReg = isUserServing ? registrationsMap[s.id].find((r:any) => r.user_id === userId) : null;
                                handleOpenModal(s.id, rReg ? rReg.team : null, rReg ? rReg.role_detail : null);
                              }}
@@ -339,6 +363,7 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
             </div>
           </div>
 
+          {monthNotice}
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[700px]">
               <thead>

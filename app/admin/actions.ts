@@ -166,7 +166,8 @@ export async function adminFreezeMonthSnapshot(monthKey: string) {
 
   const client = await db.connect();
   try {
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    // Wait for in-flight votes before reading registrations in a fresh statement.
+    await client.query('BEGIN');
 
     const existing = await client.query(
       'SELECT month_key FROM schedule_snapshots WHERE month_key = $1',
@@ -181,7 +182,8 @@ export async function adminFreezeMonthSnapshot(monthKey: string) {
       `SELECT id, title, date, start_time, end_time, notes, color
        FROM services
        WHERE date LIKE $1
-       ORDER BY date ASC, start_time ASC`,
+       ORDER BY date ASC, start_time ASC
+       FOR UPDATE`,
       [`${monthKey}-%`]
     );
     if (services.length === 0) {
@@ -225,7 +227,7 @@ export async function adminFreezeMonthSnapshot(monthKey: string) {
       [monthKey, JSON.stringify({ version: 1, services: snapshotServices }), session.id]
     );
     await client.query('COMMIT');
-    revalidatePath('/admin');
+    revalidateSchedules();
     return { success: true };
   } catch (err: any) {
     await client.query('ROLLBACK');
@@ -251,7 +253,7 @@ export async function adminUndoFreezeMonthSnapshot(monthKey: string) {
       return { error: 'There is no frozen snapshot for this month.' };
     }
 
-    revalidatePath('/admin');
+    revalidateSchedules();
     return { success: true };
   } catch (err: any) {
     return { error: err.message || 'Failed to undo freeze' };
