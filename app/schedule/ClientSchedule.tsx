@@ -381,11 +381,15 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
 
                     return (
                       <tr 
-                        key={s.id} 
-                        className={`border-b border-brand-black last:border-b-0 hover:bg-brand-black/5 ${isUserServing ? 'bg-brand-blue/5' : ''}`}
+                        key={s.id}
+                        style={eventStyle(s.color)}
+                        className={`border-b border-brand-black last:border-b-0 [&:hover>td]:bg-brand-black/5 ${isUserServing ? 'bg-brand-blue/5' : ''}`}
                       >
-                        <td style={eventStyle(s.color)} className="p-2.5 pl-3 border-r border-brand-black font-bold">
-                          <span className="block">{s.title || ''}</span>
+                        <td className="p-2.5 pl-3 border-r border-brand-black font-bold">
+                          <span className="block">
+                            {isUserServing && isEventColor(s.color) && <span aria-label="Serving" className="mr-1">✓</span>}
+                            {s.title || ''}
+                          </span>
                           {s.notes && <span className="block text-[11px] font-bold italic text-brand-red mt-0.5">{s.notes}</span>}
                         </td>
                         <td className="p-2.5 border-r border-brand-black text-center font-medium whitespace-nowrap">

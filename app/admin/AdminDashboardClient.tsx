@@ -458,9 +458,10 @@ export default function AdminDashboardClient({ gridData, allUsers, monthlySnapsh
               return (
                 <tr
                   key={service.id}
-                  className={`border-b border-brand-black last:border-b-0 ${editable ? 'hover:bg-brand-pink/10 transition-colors group' : 'bg-brand-cream/20'}`}
+                  style={eventStyle(service.color)}
+                  className={`border-b border-brand-black last:border-b-0 ${editable ? '[&:hover>td]:bg-brand-pink/10 [&>td]:transition-colors group' : 'bg-brand-cream/20'}`}
                 >
-                  <td style={eventStyle(service.color)} className={`p-2 pl-3 border-r border-brand-black font-bold ${editableCellClass}`} onClick={openRoster} title={editable ? 'Click to edit' : undefined}>
+                  <td className={`p-2 pl-3 border-r border-brand-black font-bold ${editableCellClass}`} onClick={openRoster} title={editable ? 'Click to edit' : undefined}>
                     <div className="flex items-start justify-between gap-2">
                       <span>
                         <span className="block">{service.title || ''}</span>
