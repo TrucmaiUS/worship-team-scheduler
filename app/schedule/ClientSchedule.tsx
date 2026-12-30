@@ -384,13 +384,11 @@ export default function ClientSchedule({ upcomingServices, monthlyServices, regi
                       </div>
                     ) : <span className="opacity-40 italic">None</span>;
 
-                    const isUserServing = regs.some((r: any) => r.user_id === userId);
-
                     return (
-                      <tr 
+                      <tr
                         key={s.id}
                         style={eventStyle(s.color)}
-                        className={`border-b border-brand-black last:border-b-0 [&:hover>td]:bg-brand-black/5 ${isUserServing && !isEventColor(s.color) ? 'bg-brand-blue/5' : ''}`}
+                        className="border-b border-brand-black last:border-b-0 [&:hover>td]:bg-brand-black/5"
                       >
                         <td className="p-2.5 pl-3 border-r border-brand-black font-bold">
                           <span className="block">
